@@ -115,10 +115,10 @@ function mostrarPrevFoto(url){
   $('#btn-imo-foto').textContent = url ? 'Trocar foto' : 'Escolher foto de capa';
 }
 
-async function abrirFormImovel(i, { proprietarioId = null } = {}){
+async function abrirFormImovel(i, { proprietarioId = null, sugestao = null, aviso = false } = {}){
   if(!(await carregarImoveis())) return;
   imoEditando = i; imoFotoNova = null; imoFotoRemover = false;
-  $('#t-imovel').textContent = i ? 'Editar captação' : 'Nova captação';
+  $('#t-imovel').textContent = i ? 'Editar captação' : (aviso ? 'Agora o imóvel dele' : 'Nova captação');
   $('#imo-titulo').value = i ? i.titulo : '';
   $('#imo-tipo').value = i ? i.tipo : '';
   $('#imo-status').value = i ? i.status : 'disponivel';
@@ -135,6 +135,14 @@ async function abrirFormImovel(i, { proprietarioId = null } = {}){
   preencherSelectClientes($('#imo-proprietario'), { tipo:'vendedor', incluir: prop });
   $('#imo-proprietario').value = prop || '';
   mostrarPrevFoto(i && i.foto_path ? fotoUrl(i.foto_path) : '');
+  // Novo imóvel de um vendedor: aproveita o que já foi digitado no cadastro do cliente
+  if(!i && sugestao){
+    const sv = (sel, v) => { if(v !== null && v !== undefined && v !== '') $(sel).value = v; };
+    sv('#imo-titulo', sugestao.titulo); sv('#imo-tipo', sugestao.tipo); sv('#imo-bairro', sugestao.bairro);
+    if(sugestao.valor) $('#imo-valor').value = Number(sugestao.valor).toLocaleString('pt-BR');
+    sv('#imo-quartos', sugestao.quartos); sv('#imo-vagas', sugestao.vagas);
+  }
+  $('#imo-dica').hidden = !aviso;
   $('#btn-excluir-imovel').hidden = !i;
   abrirModal('modal-imovel');
 }

@@ -158,6 +158,7 @@ async function mudarEtapa(c, nova, motivo){
 
 // ---------- Cadastro (novo / editar) ----------
 let cliEditando = null;
+let abrirCaptacaoDepois = null; // { clienteId, sugestao } — abre a janela do imóvel quando a ficha aparecer
 $('#cli-etapa').innerHTML = ETAPAS.map(e => `<option value="${e.id}">${e.nome}</option>`).join('');
 
 function ajustarRotulosTipo(){
@@ -225,6 +226,11 @@ $('#btn-salvar-cliente').addEventListener('click', () => comTrava($('#btn-salvar
     guardarClienteLocal(data);
     fecharModal('modal-cliente');
     avisar('Cliente cadastrado.');
+    // Vendedor: já abre o cadastro do imóvel dele, com o que foi digitado aqui
+    if(data.tipo === 'vendedor') abrirCaptacaoDepois = { clienteId: data.id, sugestao: {
+      titulo: [data.procura_tipo, data.procura_bairros].filter(Boolean).join(' · '),
+      tipo: data.procura_tipo, bairro: data.procura_bairros, valor: data.procura_valor_max,
+      quartos: data.procura_quartos, vagas: data.procura_vagas } };
     location.hash = '#cliente/' + data.id;
   }
 }));

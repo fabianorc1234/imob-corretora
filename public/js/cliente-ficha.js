@@ -22,6 +22,10 @@ async function telaCliente(id){
   if(!rc.data){ el.innerHTML = '<div class="vazio">Cliente não encontrado. <a href="#clientes">Voltar para Clientes</a></div>'; return; }
   ficha = { c: rc.data, docs: rd.data || [], anot: ra.data || [], comps: rp.data || [] };
   desenharFicha();
+  if(abrirCaptacaoDepois && abrirCaptacaoDepois.clienteId === id){
+    const p = abrirCaptacaoDepois; abrirCaptacaoDepois = null;
+    abrirFormImovel(null, { proprietarioId: id, sugestao: p.sugestao, aviso: true });
+  }
 }
 
 function desenharFicha(){
@@ -50,6 +54,7 @@ function desenharFicha(){
       <div class="acoes" style="display:flex;gap:8px;flex-wrap:wrap">
         ${c.telefone ? `<button type="button" class="btn btn-primario" data-acao="whats">WhatsApp</button>
           <a class="btn" href="tel:${esc(c.telefone.replace(/[^\d+]/g, ''))}">Ligar</a>` : ''}
+        ${vend && !c.arquivado ? '<button type="button" class="btn" data-acao="captar">+ Imóvel dele</button>' : ''}
         <button type="button" class="btn" data-acao="agendar">Agendar</button>
         <button type="button" class="btn" data-acao="editar">Editar</button>
       </div>
