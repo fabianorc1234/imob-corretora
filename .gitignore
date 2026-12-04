@@ -1,0 +1,16 @@
+# Coisas do Mac / OneDrive
+.DS_Store
+.fuse_hidden*
+_to_delete/
+# Firebase
+.firebase/
+firebase-debug*.log
+*.log
+# Supabase local
+supabase/.temp/
+# Backups de dados (ficam fora do GitHub)
+backup-*.json
+backups/
+public_backup_*/
+public_antes*/
+.env

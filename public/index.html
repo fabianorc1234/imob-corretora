@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Meu Painel · Corretora</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F3D36">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="css/base.css?v=20261204f">
+<link rel="stylesheet" href="css/telas.css?v=20261204f">
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="tela-login" class="login-fundo" hidden>
+  <div class="login-caixa">
+    <div class="login-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>
+    <h1>Meu Painel</h1>
+    <p class="sub">Corretora de imóveis</p>
+    <label class="campo">E-mail<input type="email" id="login-email" autocomplete="username" placeholder="seuemail@gmail.com"></label>
+    <label class="campo">Senha<input type="password" id="login-senha" autocomplete="current-password" placeholder="••••••••"></label>
+    <p class="erro" id="login-erro" hidden></p>
+    <button class="btn btn-primario btn-largo" id="btn-login" type="button">Entrar</button>
+  </div>
+</div>
+
+<!-- ================= SISTEMA ================= -->
+<div id="app" hidden>
+  <nav id="menu-lateral" aria-label="Menu principal">
+    <div class="marca">
+      <div class="marca-icone"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>
+      <div><div class="marca-nome">Meu Painel</div><div class="marca-sub">Corretora de imóveis</div></div>
+    </div>
+    <a href="#meu-dia" class="menu-item" data-tela="meu-dia">Meu dia</a>
+    <a href="#clientes" class="menu-item" data-tela="clientes">Clientes</a>
+    <a href="#agenda" class="menu-item" data-tela="agenda">Agenda</a>
+    <a href="#imoveis" class="menu-item" data-tela="imoveis">Imóveis</a>
+    <a href="#comissoes" class="menu-item" data-tela="comissoes">Comissões</a>
+    <div class="menu-espaco"></div>
+    <div class="menu-usuario">
+      <button type="button" class="menu-usuario-btn" id="btn-usuario"><span class="avatar" id="usuario-letra">?</span><span id="usuario-email" class="menu-usuario-email"></span></button>
+    </div>
+  </nav>
+
+  <main id="conteudo">
+    <section id="tela-meu-dia" class="tela" hidden></section>
+    <section id="tela-clientes" class="tela" hidden></section>
+    <section id="tela-cliente" class="tela" hidden></section>
+    <section id="tela-agenda" class="tela" hidden></section>
+    <section id="tela-imoveis" class="tela" hidden></section>
+    <section id="tela-comissoes" class="tela" hidden></section>
+  </main>
+
+  <!-- Menu de baixo (celular) -->
+  <nav id="menu-baixo" aria-label="Menu">
+    <a href="#meu-dia" class="mb-item" data-tela="meu-dia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Meu dia</a>
+    <a href="#clientes" class="mb-item" data-tela="clientes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
+    <button type="button" class="mb-mais" id="btn-mais" aria-label="Adicionar">+</button>
+    <a href="#agenda" class="mb-item" data-tela="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</a>
+    <button type="button" class="mb-item" id="btn-menu-mb" data-tela="mais"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</button>
+  </nav>
+</div>
+
+<!-- ================= JANELAS ================= -->
+<div id="fundo-modal" class="fundo-modal" hidden></div>
+
+<!-- Conta -->
+<div class="modal" id="modal-conta" hidden role="dialog" aria-labelledby="t-conta">
+  <div class="modal-cab"><h2 id="t-conta">Sua conta</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <p class="dim" id="conta-email"></p>
+    <label class="campo">Seu nome (assina as mensagens de WhatsApp)<input type="text" id="conta-nome" placeholder="Ex.: Ana Paula"></label>
+    <div class="espaco-arquivos">
+      <div class="espaco-titulo">Espaço dos arquivos <span id="conta-espaco-txt">…</span></div>
+      <div class="barra"><div class="barra-cheia" id="conta-espaco-barra"></div></div>
+      <p class="dim pequeno">O plano gratuito tem 1 GB. Para liberar espaço, arquive os negócios fechados (baixa um ZIP com os documentos).</p>
+    </div>
+    <details class="trocar-senha">
+      <summary>Trocar senha</summary>
+      <label class="campo">Nova senha<input type="password" id="conta-senha1" autocomplete="new-password"></label>
+      <label class="campo">Repita a nova senha<input type="password" id="conta-senha2" autocomplete="new-password"></label>
+      <button type="button" class="btn" id="btn-trocar-senha">Salvar nova senha</button>
+    </details>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-perigo-leve" id="btn-sair">Sair</button>
+    <button type="button" class="btn btn-primario" id="btn-salvar-conta">Salvar</button>
+  </div>
+</div>
+
+<!-- Adicionar (celular) -->
+<div class="modal modal-pequeno" id="modal-mais" hidden role="dialog" aria-label="Adicionar">
+  <div class="modal-corpo lista-acoes">
+    <button type="button" class="btn btn-largo" id="mais-cliente">+ Novo cliente</button>
+    <button type="button" class="btn btn-largo" id="mais-compromisso">+ Novo compromisso</button>
+    <button type="button" class="btn btn-fantasma btn-largo" data-fechar>Cancelar</button>
+  </div>
+</div>
+
+<!-- Cliente (novo / editar) -->
+<div class="modal" id="modal-cliente" hidden role="dialog" aria-labelledby="t-cliente">
+  <div class="modal-cab"><h2 id="t-cliente">Novo cliente</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <div class="grade-2">
+      <label class="campo col-2">Nome *<input type="text" id="cli-nome" maxlength="120"></label>
+      <label class="campo">WhatsApp / telefone<input type="tel" id="cli-telefone" placeholder="(11) 98765-4321" maxlength="25"></label>
+      <label class="campo">E-mail<input type="email" id="cli-email" maxlength="120"></label>
+      <label class="campo">CPF<input type="text" id="cli-cpf" inputmode="numeric" maxlength="20"></label>
+      <label class="campo">Tipo
+        <select id="cli-tipo"><option value="comprador">Comprador</option><option value="vendedor">Vendedor (proprietário)</option></select>
+      </label>
+      <label class="campo">Veio por
+        <select id="cli-origem">
+          <option value="">—</option><option>Indicação</option><option>Instagram</option><option>Facebook</option>
+          <option>Portal</option><option>Site da imobiliária</option><option>Placa</option><option>Plantão</option><option>Outro</option>
+        </select>
+      </label>
+      <label class="campo">Etapa
+        <select id="cli-etapa"></select>
+      </label>
+    </div>
+    <h3 class="sub-titulo" id="cli-procura-titulo">O que procura</h3>
+    <div class="grade-2">
+      <label class="campo">Tipo de imóvel
+        <select id="cli-procura-tipo"><option value="">—</option><option>Apartamento</option><option>Casa</option><option>Casa de condomínio</option><option>Terreno</option><option>Comercial</option><option>Outro</option></select>
+      </label>
+      <label class="campo">Bairros / região<input type="text" id="cli-bairros" maxlength="200" placeholder="Ex.: Vila Mariana, Saúde"></label>
+      <label class="campo" id="cli-valor-rotulo">Valor até (R$)<input type="text" id="cli-valor" inputmode="decimal" placeholder="850.000"></label>
+      <label class="campo">Quartos<input type="number" id="cli-quartos" min="0" max="20"></label>
+      <label class="campo">Vagas<input type="number" id="cli-vagas" min="0" max="20"></label>
+      <label class="campo">Pagamento
+        <select id="cli-pagamento"><option value="">—</option><option>À vista</option><option>Financiamento</option><option>Financiamento + FGTS</option><option>Permuta</option><option>Outro</option></select>
+      </label>
+      <label class="campo col-2">Observações<textarea id="cli-obs" rows="2" maxlength="2000"></textarea></label>
+    </div>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-fantasma" data-fechar>Cancelar</button>
+    <button type="button" class="btn btn-primario" id="btn-salvar-cliente">Salvar</button>
+  </div>
+</div>
+
+<!-- Compromisso -->
+<div class="modal" id="modal-compromisso" hidden role="dialog" aria-labelledby="t-comp">
+  <div class="modal-cab"><h2 id="t-comp">Novo compromisso</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <div class="grade-2">
+      <label class="campo">Tipo<select id="comp-tipo"></select></label>
+      <label class="campo">Cliente<select id="comp-cliente"></select></label>
+      <label class="campo">Dia<input type="date" id="comp-data"></label>
+      <label class="campo">Hora<input type="time" id="comp-hora" step="300"></label>
+      <label class="campo col-2">Título (opcional)<input type="text" id="comp-titulo" maxlength="120" placeholder="Ex.: Apto 3 quartos com varanda"></label>
+      <label class="campo col-2">Endereço<input type="text" id="comp-endereco" maxlength="200"></label>
+      <label class="campo col-2">Observação<textarea id="comp-obs" rows="2" maxlength="1000"></textarea></label>
+      <label class="check col-2"><input type="checkbox" id="comp-concluido"> Já aconteceu (concluído)</label>
+    </div>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-perigo-leve" id="btn-excluir-comp" hidden>Excluir</button>
+    <span class="flex-1"></span>
+    <button type="button" class="btn btn-fantasma" data-fechar>Cancelar</button>
+    <button type="button" class="btn btn-primario" id="btn-salvar-comp">Salvar</button>
+  </div>
+</div>
+
+<!-- Documento (novo item / editar) -->
+<div class="modal modal-pequeno" id="modal-doc" hidden role="dialog" aria-labelledby="t-doc">
+  <div class="modal-cab"><h2 id="t-doc">Documento</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <label class="campo">Nome do documento<input type="text" id="doc-nome" maxlength="120"></label>
+    <label class="campo">É documento
+      <select id="doc-grupo"><option value="pessoa">Do cliente</option><option value="imovel">Do imóvel</option></select>
+    </label>
+    <label class="campo">Válido até (deixe vazio se não vence)<input type="date" id="doc-validade"></label>
+    <div class="modelo-checklist" id="doc-arquivo-box" hidden>
+      <div class="pequeno"><strong>Arquivo enviado:</strong> <span id="doc-arquivo-nome"></span></div>
+      <button type="button" class="btn btn-perigo-leve" id="btn-apagar-arquivo">Apagar só o arquivo</button>
+      <div class="dim pequeno">O documento continua na lista e volta para "Pendente".</div>
+    </div>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-perigo-leve" id="btn-excluir-doc" hidden>Excluir da lista</button>
+    <span class="flex-1"></span>
+    <button type="button" class="btn btn-fantasma" data-fechar>Cancelar</button>
+    <button type="button" class="btn btn-primario" id="btn-salvar-doc">Salvar</button>
+  </div>
+</div>
+
+<!-- Menu "Mais" (celular) -->
+<div class="modal modal-pequeno" id="modal-menu" hidden role="dialog" aria-label="Mais opções">
+  <div class="modal-corpo lista-acoes">
+    <a class="btn btn-largo" href="#imoveis" data-fechar>Imóveis</a>
+    <a class="btn btn-largo" href="#comissoes" data-fechar>Comissões</a>
+    <button type="button" class="btn btn-largo" id="btn-usuario-mb">Sua conta</button>
+    <button type="button" class="btn btn-fantasma btn-largo" data-fechar>Fechar</button>
+  </div>
+</div>
+
+<!-- Imóvel (novo / editar) -->
+<div class="modal" id="modal-imovel" hidden role="dialog" aria-labelledby="t-imovel">
+  <div class="modal-cab"><h2 id="t-imovel">Nova captação</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <div class="foto-capa-edit">
+      <div class="foto-capa-prev" id="imo-foto-prev"><span>Sem foto de capa</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-pequeno" id="btn-imo-foto">Escolher foto de capa</button>
+        <button type="button" class="btn btn-pequeno btn-perigo-leve" id="btn-imo-foto-remover" hidden>Remover foto</button>
+      </div>
+      <input type="file" id="imo-foto-arquivo" accept="image/*" hidden>
+    </div>
+    <div class="grade-2">
+      <label class="campo col-2">Título *<input type="text" id="imo-titulo" maxlength="120" placeholder="Ex.: Apto 3 quartos com varanda"></label>
+      <label class="campo">Tipo
+        <select id="imo-tipo"><option value="">—</option><option>Apartamento</option><option>Casa</option><option>Casa de condomínio</option><option>Cobertura</option><option>Terreno</option><option>Comercial</option><option>Outro</option></select>
+      </label>
+      <label class="campo">Situação
+        <select id="imo-status"><option value="disponivel">Disponível</option><option value="negociacao">Em negociação</option><option value="vendido">Vendido</option><option value="suspenso">Suspenso</option></select>
+      </label>
+      <label class="campo">Bairro<input type="text" id="imo-bairro" maxlength="80"></label>
+      <label class="campo">Valor (R$)<input type="text" id="imo-valor" inputmode="decimal" placeholder="820.000"></label>
+      <label class="campo col-2">Endereço<input type="text" id="imo-endereco" maxlength="200"></label>
+      <label class="campo">Quartos<input type="number" id="imo-quartos" min="0" max="30"></label>
+      <label class="campo">Vagas<input type="number" id="imo-vagas" min="0" max="30"></label>
+      <label class="campo">Área (m²)<input type="text" id="imo-area" inputmode="decimal"></label>
+      <label class="campo">Código na imobiliária<input type="text" id="imo-codigo" maxlength="40"></label>
+      <label class="campo col-2">Link do anúncio no site da imobiliária<input type="url" id="imo-link" maxlength="500" placeholder="https://..."></label>
+      <label class="campo col-2">Proprietário (cliente vendedor)<select id="imo-proprietario"></select></label>
+      <label class="campo col-2">Observações<textarea id="imo-obs" rows="2" maxlength="2000"></textarea></label>
+    </div>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-perigo-leve" id="btn-excluir-imovel" hidden>Excluir</button>
+    <span class="flex-1"></span>
+    <button type="button" class="btn btn-fantasma" data-fechar>Cancelar</button>
+    <button type="button" class="btn btn-primario" id="btn-salvar-imovel">Salvar</button>
+  </div>
+</div>
+
+<!-- Interessados de um imóvel -->
+<div class="modal modal-pequeno" id="modal-interessados" hidden role="dialog" aria-labelledby="t-inter">
+  <div class="modal-cab"><h2 id="t-inter">Interessados</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <div id="inter-lista" class="lista-simples"></div>
+    <div style="display:flex;gap:8px">
+      <label class="campo" style="flex:1"><span hidden>Cliente</span><select id="inter-cliente"></select></label>
+      <button type="button" class="btn btn-primario" id="btn-inter-add" style="align-self:flex-end">Adicionar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Comissão -->
+<div class="modal" id="modal-comissao" hidden role="dialog" aria-labelledby="t-com">
+  <div class="modal-cab"><h2 id="t-com">Nova comissão</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <div class="grade-2">
+      <label class="campo">Cliente<select id="com-cliente"></select></label>
+      <label class="campo">Imóvel<select id="com-imovel"></select></label>
+      <label class="campo col-2">Descrição (opcional)<input type="text" id="com-descricao" maxlength="120" placeholder="Ex.: Venda apto Vila Mariana"></label>
+      <label class="campo">Valor da venda (R$)<input type="text" id="com-venda" inputmode="decimal"></label>
+      <label class="campo">Percentual (%)<input type="text" id="com-pct" inputmode="decimal" placeholder="6"></label>
+      <label class="campo col-2">Sua comissão (R$) — calcula sozinho, mas pode mudar<input type="text" id="com-valor" inputmode="decimal"></label>
+      <label class="campo">Situação
+        <select id="com-status"><option value="previsto">Previsto (em negociação)</option><option value="a_receber">A receber (venda assinada)</option><option value="recebido">Recebido</option></select>
+      </label>
+      <label class="campo">Previsão de pagamento<input type="date" id="com-data-prev"></label>
+      <label class="campo" id="com-data-rec-box">Recebido em<input type="date" id="com-data-rec"></label>
+      <label class="campo col-2">Observação<textarea id="com-obs" rows="2" maxlength="1000"></textarea></label>
+    </div>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-perigo-leve" id="btn-excluir-comissao" hidden>Excluir</button>
+    <span class="flex-1"></span>
+    <button type="button" class="btn btn-fantasma" data-fechar>Cancelar</button>
+    <button type="button" class="btn btn-primario" id="btn-salvar-comissao">Salvar</button>
+  </div>
+</div>
+
+<!-- Visualizar documento -->
+<div class="modal modal-visualizar" id="modal-visualizar" hidden role="dialog" aria-labelledby="visu-titulo">
+  <div class="modal-cab visu-cab">
+    <h2 id="visu-titulo">Documento</h2>
+    <div style="display:flex;gap:8px;align-items:center">
+      <a class="btn btn-pequeno" id="visu-baixar" download>Baixar</a>
+      <button type="button" class="btn-fechar" data-fechar aria-label="Fechar" style="color:#fff">×</button>
+    </div>
+  </div>
+  <div class="visu-corpo" id="visu-corpo"></div>
+</div>
+
+<!-- Confirmação -->
+<div class="modal modal-pequeno modal-confirmar" id="modal-confirmar" hidden role="alertdialog" aria-labelledby="conf-titulo">
+  <div class="modal-corpo">
+    <h2 id="conf-titulo"></h2>
+    <p id="conf-texto"></p>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-fantasma" id="conf-nao">Cancelar</button>
+    <button type="button" class="btn btn-primario" id="conf-sim">Sim</button>
+  </div>
+</div>
+
+<input type="file" id="input-arquivo" accept="image/*,application/pdf" hidden>
+<div id="avisos" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+<script src="js/config.js?v=20261204f"></script>
+<script src="js/base.js?v=20261204f"></script>
+<script src="js/dados.js?v=20261204f"></script>
+<script src="js/whatsapp.js?v=20261204f"></script>
+<script src="js/login.js?v=20261204f"></script>
+<script src="js/inatividade.js?v=20261204f"></script>
+<script src="js/conta.js?v=20261204f"></script>
+<script src="js/meu-dia.js?v=20261204f"></script>
+<script src="js/clientes.js?v=20261204f"></script>
+<script src="js/cliente-ficha.js?v=20261204f"></script>
+<script src="js/documentos.js?v=20261204f"></script>
+<script src="js/visualizador.js?v=20261204f"></script>
+<script src="js/arquivar.js?v=20261204f"></script>
+<script src="js/agenda.js?v=20261204f"></script>
+<script src="js/imoveis.js?v=20261204f"></script>
+<script src="js/comissoes.js?v=20261204f"></script>
+<script src="js/tempo-real.js?v=20261204f"></script>
+<script src="js/app.js?v=20261204f"></script>
+<script src="js/main.js?v=20261204f"></script>
+</body>
+</html>
