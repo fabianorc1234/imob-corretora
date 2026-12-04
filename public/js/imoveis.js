@@ -98,6 +98,14 @@ telaImo.addEventListener('click', e => {
   else if(b.dataset.imo === 'interessados' && i) abrirInteressados(i);
 });
 
+// O que ela digitou em "Imóvel dele" no cadastro do vendedor vira o rascunho do imóvel
+function sugestaoDoCliente(c){
+  return { titulo: [c.procura_tipo, c.procura_bairros].filter(Boolean).join(' · '),
+    tipo: c.procura_tipo, bairro: c.procura_bairros, valor: c.procura_valor_max,
+    quartos: c.procura_quartos, vagas: c.procura_vagas };
+}
+const vendedorSemImovel = c => c.tipo === 'vendedor' && DADOS.imoveis && !DADOS.imoveis.some(i => i.proprietario_id === c.id);
+
 // ---------- JANELA DO IMÓVEL ----------
 let imoEditando = null;
 let imoFotoNova = null;      // arquivo escolhido (ainda não enviado)

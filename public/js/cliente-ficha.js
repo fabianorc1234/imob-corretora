@@ -146,7 +146,7 @@ telaFicha.addEventListener('click', async e => {
       desenharFicha();
     }); break;
     case 'captar':
-      abrirFormImovel(null, { proprietarioId: c.id });
+      abrirFormImovel(null, { proprietarioId: c.id, sugestao: vendedorSemImovel(c) ? sugestaoDoCliente(c) : null });
       break;
     case 'ligar-imovel': {
       const iid = $('#ficha-imovel-add') && $('#ficha-imovel-add').value;

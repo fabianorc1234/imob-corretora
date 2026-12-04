@@ -220,6 +220,8 @@ $('#btn-salvar-cliente').addEventListener('click', () => comTrava($('#btn-salvar
     fecharModal('modal-cliente');
     avisar('Cliente salvo.');
     mostrarTelaAtual();
+    if(data.tipo === 'vendedor' && await carregarImoveis() && vendedorSemImovel(data))
+      abrirFormImovel(null, { proprietarioId: data.id, sugestao: sugestaoDoCliente(data), aviso: true });
   } else {
     const { data, error } = await supa.from('clientes').insert(dados).select(COLS_CLIENTE).single();
     if(error) return erroSupa(error, 'cadastrar o cliente');
@@ -227,10 +229,7 @@ $('#btn-salvar-cliente').addEventListener('click', () => comTrava($('#btn-salvar
     fecharModal('modal-cliente');
     avisar('Cliente cadastrado.');
     // Vendedor: já abre o cadastro do imóvel dele, com o que foi digitado aqui
-    if(data.tipo === 'vendedor') abrirCaptacaoDepois = { clienteId: data.id, sugestao: {
-      titulo: [data.procura_tipo, data.procura_bairros].filter(Boolean).join(' · '),
-      tipo: data.procura_tipo, bairro: data.procura_bairros, valor: data.procura_valor_max,
-      quartos: data.procura_quartos, vagas: data.procura_vagas } };
+    if(data.tipo === 'vendedor') abrirCaptacaoDepois = { clienteId: data.id, sugestao: sugestaoDoCliente(data) };
     location.hash = '#cliente/' + data.id;
   }
 }));
