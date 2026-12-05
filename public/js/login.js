@@ -38,7 +38,8 @@ async function depoisDoLogin(user){
   $('#app').hidden = false;
   $('#usuario-email').textContent = user.email;
   $('#usuario-letra').textContent = (user.email || '?')[0].toUpperCase();
-  iniciarControleInatividade();
+  // Saída automática após 1h parado: DESLIGADA (05/12/2026) — ela usa o tempo todo.
+  // Para religar, é só voltar a chamar: iniciarControleInatividade();
   $('#conteudo').querySelectorAll('.tela').forEach(t => t.hidden = true);
   $('#tela-meu-dia').hidden = false;
   $('#tela-meu-dia').innerHTML = '<div class="carregando">Carregando…</div>';

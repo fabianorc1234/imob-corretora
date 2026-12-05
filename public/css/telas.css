@@ -170,9 +170,10 @@
   .mb-item svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
   .mb-item.ativo{color:var(--verde);font-weight:600}
   .mb-mais{width:52px;height:52px;border-radius:50%;border:none;background:var(--verde);color:#fff;font-size:28px;margin:-22px 6px 0;box-shadow:0 4px 12px rgba(15,92,77,.35)}
-  .quadro-colunas{grid-template-columns:repeat(5,80vw);min-width:0}
-  .quadro{scroll-snap-type:x mandatory}
-  .coluna{scroll-snap-align:start}
+  /* Etapas uma embaixo da outra no celular */
+  .quadro{overflow-x:visible}
+  .quadro-colunas{grid-template-columns:1fr;min-width:0;gap:10px}
+  .coluna{min-height:0}
   .semana-dias{grid-template-columns:1fr;min-width:0}
   .dia{min-height:0}
   .dia.vazio-cel{display:none}
