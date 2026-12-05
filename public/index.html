@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="css/base.css?v=20261205b">
-<link rel="stylesheet" href="css/telas.css?v=20261205d">
+<link rel="stylesheet" href="css/telas.css?v=20261205e">
 </head>
 <body>
 
@@ -45,7 +45,8 @@
     <a href="#comissoes" class="menu-item" data-tela="comissoes">Comissões</a>
     <div class="menu-espaco"></div>
     <div class="menu-usuario">
-      <button type="button" class="menu-usuario-btn" id="btn-usuario"><span class="avatar" id="usuario-letra">?</span><span id="usuario-email" class="menu-usuario-email"></span></button>
+      <button type="button" class="menu-usuario-btn" id="btn-usuario"><span class="avatar" id="usuario-letra">?</span><span class="menu-usuario-txt"><span class="menu-usuario-titulo">Sua conta</span><span id="usuario-email" class="menu-usuario-email"></span></span></button>
+      <button type="button" class="menu-sair" id="btn-sair-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>Sair do sistema</button>
     </div>
   </nav>
 
@@ -102,7 +103,6 @@
     </details>
   </div>
   <div class="modal-rodape">
-    <button type="button" class="btn btn-perigo-leve" id="btn-sair">Sair</button>
     <button type="button" class="btn btn-primario" id="btn-salvar-conta">Salvar</button>
   </div>
 </div>
@@ -211,6 +211,8 @@
     <a class="btn btn-largo" href="#imoveis" data-fechar>Imóveis</a>
     <a class="btn btn-largo" href="#comissoes" data-fechar>Comissões</a>
     <button type="button" class="btn btn-largo" id="btn-usuario-mb">Sua conta</button>
+    <hr class="menu-divisor">
+    <button type="button" class="btn btn-perigo-leve btn-largo" id="btn-sair-mb"><svg class="ico-sair" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>Sair do sistema</button>
     <button type="button" class="btn btn-fantasma btn-largo" data-fechar>Fechar</button>
   </div>
 </div>
@@ -330,9 +332,9 @@
 <script src="js/base.js?v=20261205a"></script>
 <script src="js/dados.js?v=20261205a"></script>
 <script src="js/whatsapp.js?v=20261205a"></script>
-<script src="js/login.js?v=20261205b"></script>
+<script src="js/login.js?v=20261205c"></script>
 <script src="js/inatividade.js?v=20261205a"></script>
-<script src="js/conta.js?v=20261205a"></script>
+<script src="js/conta.js?v=20261205c"></script>
 <script src="js/meu-dia.js?v=20261205a"></script>
 <script src="js/clientes.js?v=20261205a"></script>
 <script src="js/cliente-ficha.js?v=20261205a"></script>
@@ -344,6 +346,6 @@
 <script src="js/comissoes.js?v=20261205a"></script>
 <script src="js/tempo-real.js?v=20261205a"></script>
 <script src="js/app.js?v=20261205a"></script>
-<script src="js/main.js?v=20261205a"></script>
+<script src="js/main.js?v=20261205c"></script>
 </body>
 </html>

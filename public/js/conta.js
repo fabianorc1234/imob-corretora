@@ -20,7 +20,8 @@ async function abrirConta(){
 }
 $('#btn-usuario').addEventListener('click', abrirConta);
 $('#btn-usuario-mb').addEventListener('click', () => { fecharModal('modal-menu'); abrirConta(); });
-$('#btn-sair').addEventListener('click', sair);
+$('#btn-sair-menu').addEventListener('click', pedirSair);
+$('#btn-sair-mb').addEventListener('click', () => { fecharModal('modal-menu'); pedirSair(); });
 
 $('#btn-salvar-conta').addEventListener('click', () => comTrava($('#btn-salvar-conta'), async () => {
   const nome = $('#conta-nome').value.trim();

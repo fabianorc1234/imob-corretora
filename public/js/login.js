@@ -23,6 +23,12 @@ function mostrarLogin(){
   $('#tela-login').hidden = false;
 }
 
+// Botão "Sair do sistema": pergunta antes, para não sair sem querer
+async function pedirSair(){
+  const ok = await confirmar('Sair do sistema?', 'Para entrar de novo, será preciso digitar o e-mail e a senha.', { sim:'Sair', perigo:true });
+  if(ok) sair();
+}
+
 async function sair(){
   // 'local' = sai só deste aparelho (o celular continua logado)
   try { await supa.removeAllChannels(); } catch(e){}

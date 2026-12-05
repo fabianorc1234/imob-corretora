@@ -12,7 +12,14 @@
 .menu-espaco{flex:1}
 .menu-usuario-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:none;border-radius:10px;background:transparent;color:#D7E6E1;text-align:left;min-height:44px}
 .menu-usuario-btn:hover{background:#174B42}
-.menu-usuario-email{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-usuario-txt{display:flex;flex-direction:column;min-width:0}
+.menu-usuario-titulo{font-size:14px;font-weight:500;color:#fff}
+.menu-usuario-email{font-size:12px;color:#B9D3CB;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-sair{display:flex;align-items:center;gap:10px;width:100%;margin-top:4px;padding:10px;border:1px solid #2C5E54;border-radius:10px;background:transparent;color:#F3C1BB;font-size:14px;min-height:44px;text-align:left}
+.menu-sair:hover{background:#3A1F1C;border-color:#7A3A33;color:#fff}
+.menu-sair svg{width:20px;height:20px;flex:0 0 20px;margin-left:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.menu-divisor{border:none;border-top:1px solid var(--borda);margin:4px 0;width:100%}
+.ico-sair{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:#2E8B74;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px}
 #conteudo{flex:1;min-width:0;padding:32px;max-width:1400px}
 #menu-baixo{display:none}
