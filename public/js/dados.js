@@ -80,10 +80,5 @@ function lembreteEnviado(clienteId, tipo, dias){
   return DADOS.lembretesRecentes.find(l => l.cliente_id === clienteId && l.lembrete === tipo && new Date(l.criado_em) >= limite) || null;
 }
 
-// Volta para a tela depois de um tempo parado → recarrega (com no máximo 1 recarga a cada 5 min)
-async function recarregarSeAntigo(){
-  if(!CURRENT_USER || Date.now() - DADOS.carregadoEm < 5 * 60 * 1000) return;
-  if(await carregarBase()) mostrarTelaAtual();
-}
-window.addEventListener('focus', recarregarSeAntigo);
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') recarregarSeAntigo(); });
+// (05/12/2026) A recarga ao voltar para a tela agora fica em tempo-real.js (trAoVoltar),
+// junto com a recuperação do que chegou enquanto o app estava em segundo plano.

@@ -7,6 +7,7 @@ let canalTempoReal = null;
 let trRedesenharPendente = false;
 let trTimer = null;
 let trJaConectou = false;
+let trTelaInteira = false;
 
 function iniciarTempoReal(){
   if(canalTempoReal || !CURRENT_USER) return;
@@ -29,11 +30,46 @@ function iniciarTempoReal(){
     .subscribe(status => {
       if(status === 'SUBSCRIBED'){
         // Reconectou depois de cair (ex.: celular ficou sem internet): busca o que perdeu
-        if(trJaConectou) carregarBase().then(ok => { if(ok) trAgendar(); });
+        if(trJaConectou) trRecuperar();
         trJaConectou = true;
       }
     });
 }
+
+// ---- Recupera o que mudou enquanto o aparelho estava "dormindo" ----
+// No celular, com o app em segundo plano ou a tela apagada, o aviso em tempo real
+// fica pausado e as mudanças feitas no computador não chegam. Ao voltar, busca de novo
+// só as listas pequenas (clientes ativos, avisos, comissões) e, se estiver na tela de
+// Imóveis/ficha, os imóveis. No máximo uma vez a cada 30 segundos.
+let trRecuperando = false;
+let trSaiuEm = 0;
+async function trRecuperar(){
+  if(!CURRENT_USER || trRecuperando) return;
+  if(Date.now() - DADOS.carregadoEm < 30 * 1000) return;
+  trRecuperando = true;
+  try {
+    if(!(await carregarBase())) return;
+    trImoveisMudou = true;           // imóveis: busca de novo só se a tela precisar
+    arquivadosCache = null;          // lista de arquivados: busca de novo quando abrir
+    trTelaInteira = true;            // ficha do cliente: recarrega documentos e histórico
+    trAgendar();
+  } finally { trRecuperando = false; }
+}
+function trAoVoltar(){
+  if(!CURRENT_USER) return;
+  // Garante que o aviso em tempo real volte a funcionar
+  try { if(supa.realtime && !supa.realtime.isConnected()) supa.realtime.connect(); } catch(e){}
+  const ficouFora = trSaiuEm && Date.now() - trSaiuEm > 20 * 1000;  // app em segundo plano
+  const antigo = Date.now() - DADOS.carregadoEm > 5 * 60 * 1000;    // regra antiga
+  trSaiuEm = 0;
+  if(ficouFora || antigo) trRecuperar();
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'hidden') trSaiuEm = Date.now();
+  else trAoVoltar();
+});
+window.addEventListener('focus', trAoVoltar);
+window.addEventListener('pageshow', e => { if(e.persisted) { trSaiuEm = trSaiuEm || 1; trAoVoltar(); } });
 
 // Imóveis/comissões: listas pequenas — marca para buscar de novo só se estiverem na tela
 let trImoveisMudou = false;
@@ -51,6 +87,7 @@ function trCliente(p){
     DADOS.clientes = DADOS.clientes.filter(c => c.id !== id);
     DADOS.docsAviso = DADOS.docsAviso.filter(d => d.cliente_id !== id);
   } else {
+    if(p.new.arquivado || (p.old && p.old.arquivado)) arquivadosCache = null;
     guardarClienteLocal(p.new);
     if(ficha && ficha.c.id === p.new.id) Object.assign(ficha.c, p.new);
   }
@@ -114,7 +151,11 @@ async function trRedesenhar(){
   if(tela === 'clientes') desenharClientes();
   // Meu dia e Agenda: busca só os compromissos da tela (lista pequena)
   else if(tela === 'meu-dia' || tela === 'agenda') mostrarTelaAtual();
-  else if(tela === 'cliente' && ficha) trAtualizarFicha();
+  else if(tela === 'cliente' && ficha){
+    if(trTelaInteira){ trTelaInteira = false; if(!DADOS.clientes.find(c => c.id === ficha.c.id) && !ficha.c.arquivado) trAtualizarFicha(); else mostrarTelaAtual(); }
+    else trAtualizarFicha();
+  }
+  trTelaInteira = false;
 }
 
 async function trAtualizarFicha(){
