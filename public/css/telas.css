@@ -153,9 +153,16 @@
 .tabela tbody tr{cursor:pointer}
 .tabela tbody tr:hover,.tabela tbody tr:focus{background:#F6F7F5;outline:none}
 
+/* Barra do logo no celular (escondida no computador) */
+.topo-cel{display:none}
+
 /* ---------- CELULAR ---------- */
 @media (max-width:760px){
   #menu-lateral{display:none}
+  .topo-cel{display:flex;align-items:center;gap:10px;margin:-16px -14px 14px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--menu);color:#fff;text-decoration:none}
+  .topo-cel .marca-icone{width:32px;height:32px;border-radius:9px}
+  .topo-cel .marca-icone svg{width:25px;height:25px}
+  .topo-cel-nome{font-family:'Plus Jakarta Sans',Inter,sans-serif;font-weight:700;font-size:17px}
   #conteudo{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
   .cab-tela h1{font-size:24px}
   #menu-baixo{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--borda);padding:6px 6px calc(6px + env(safe-area-inset-bottom));align-items:center}
