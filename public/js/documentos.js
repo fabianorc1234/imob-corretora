@@ -23,6 +23,23 @@ const MODELOS_CHECKLIST = {
   ]}
 };
 
+// (05/12/2026) Documentos só a partir da Proposta, sem envio de arquivos:
+// cada item é só Pendente ↔ Entregue (o cliente manda pelo WhatsApp).
+const ETAPAS_COM_DOCS = ['proposta','documentacao','fechado'];
+
+// Cliente chegou em Proposta (ou depois) e ainda não tem lista → monta sozinho, tudo Pendente
+async function garantirChecklist(c){
+  if(!c || !ETAPAS_COM_DOCS.includes(c.etapa) || c.arquivado) return null;
+  const { count, error: eC } = await supa.from('documentos').select('id', { count:'exact', head:true }).eq('cliente_id', c.id);
+  if(eC || count > 0) return null;
+  const m = MODELOS_CHECKLIST[modeloSugerido(c)];
+  const linhas = m.itens.map(([grupo, nome, dias], i) => ({ cliente_id:c.id, grupo, nome, validade_dias: dias || null, ordem: i }));
+  const { data, error } = await supa.from('documentos').insert(linhas).select('*');
+  if(error){ erroSupa(error, 'montar a lista de documentos'); return null; }
+  data.forEach(x => atualizarAvisoDoc(x));
+  return data.sort((a, b) => a.ordem - b.ordem);
+}
+
 function modeloSugerido(c){
   if(c.tipo === 'vendedor') return 'venda';
   return /financ/i.test(c.pagamento || '') ? 'compra_financiada' : 'compra_vista';
@@ -39,6 +56,29 @@ function desenharDocumentos(){
   if(!box || !ficha) return;
   const { c, docs } = ficha;
   const vend = c.tipo === 'vendedor';
+  const etapaComDocs = ETAPAS_COM_DOCS.includes(c.etapa);
+
+  // Antes da Proposta não precisa de documentos: a parte fica escondida
+  box.hidden = !docs.length && !etapaComDocs;
+  if(box.hidden) return;
+
+  // Chegou na Proposta sem lista (ex.: mudou de etapa no outro aparelho) → monta sozinho
+  if(!docs.length && etapaComDocs && !c.arquivado && !ficha.montandoAuto){
+    ficha.montandoAuto = true;
+    box.innerHTML = '<div class="docs-cab"><h2>Documentos</h2></div><div class="dim pequeno">Montando a lista de documentos…</div>';
+    const id = c.id;
+    // Espera um pouco: se o outro aparelho já estiver montando, não duplica a lista
+    new Promise(r => setTimeout(r, 1500)).then(() => garantirChecklist(c)).then(async lista => {
+      if(!lista && ficha && ficha.c.id === id && !ficha.docs.length){
+        const { data } = await supa.from('documentos').select('*').eq('cliente_id', id).order('ordem');
+        lista = data && data.length ? data : null;
+      }
+      if(!ficha || ficha.c.id !== id) return;
+      if(lista) ficha.docs = lista;
+      desenharDocumentos();
+    });
+    return;
+  }
 
   if(!docs.length){
     const sug = modeloSugerido(c);
@@ -59,7 +99,7 @@ function desenharDocumentos(){
 
   const painelTroca = ficha.trocandoModelo ? `
     <div class="modelo-checklist">
-      <div><strong>Trocar o tipo de negócio</strong><br><span class="dim pequeno">Os documentos que faltarem no novo tipo são adicionados. Os que não fazem parte dele são retirados, mas só se ainda estiverem pendentes e sem arquivo. O que já foi recebido nunca é apagado.</span></div>
+      <div><strong>Trocar o tipo de negócio</strong><br><span class="dim pequeno">Os documentos que faltarem no novo tipo são adicionados. Os que não fazem parte dele são retirados, mas só se ainda estiverem pendentes. O que já foi entregue nunca é apagado.</span></div>
       <label class="campo"><span hidden>Novo tipo</span><select id="doc-modelo-novo">
         ${Object.entries(MODELOS_CHECKLIST).map(([id, m]) => `<option value="${id}" ${id === modeloSugerido(c) ? 'selected' : ''}>${m.nome}</option>`).join('')}
       </select></label>
@@ -80,10 +120,9 @@ function desenharDocumentos(){
           ${d.arquivo_path ? `<small>${esc(d.arquivo_nome)} · ${(d.arquivo_tamanho / 1048576).toFixed(1)} MB</small>` : ''}
           ${d.validade ? `<small>válido até ${deISO(d.validade).toLocaleDateString('pt-BR')}</small>` : ''}
         </div>
-        <button type="button" class="tag ${s.cls} doc-status" data-doc="status" title="Clique para marcar como ${d.status === 'recebido' ? 'pendente' : 'recebido'}">${esc(s.txt)}</button>
+        <button type="button" class="doc-status ${d.status === 'recebido' ? 'entregue' : 'pendente'} ${s.alerta ? 'alerta' : ''}" data-doc="status" aria-pressed="${d.status === 'recebido'}" title="Toque para marcar como ${d.status === 'recebido' ? 'pendente' : 'entregue'}">${esc(s.txt)}</button>
         <div class="doc-acoes">
           ${d.arquivo_path ? `<button type="button" class="btn" data-doc="ver">Ver</button>` : ''}
-          ${!c.arquivado ? `<button type="button" class="btn" data-doc="enviar">${d.arquivo_path ? 'Trocar' : 'Enviar'}</button>` : ''}
           <button type="button" class="btn" data-doc="editar" aria-label="Editar ${esc(d.nome)}">⋯</button>
         </div>
       </div>`;
@@ -100,10 +139,10 @@ function desenharDocumentos(){
     </div>
     ${painelTroca}
     <div><div class="barra"><div class="barra-cheia" style="width:${pct}%"></div></div>
-    <div class="dim pequeno" style="margin-top:6px">${recebidos} de ${docs.length} recebidos</div></div>
+    <div class="dim pequeno" style="margin-top:6px">${recebidos} de ${docs.length} entregues</div></div>
     ${grupo('pessoa', vend ? 'DO PROPRIETÁRIO' : 'DO COMPRADOR')}
     ${grupo('imovel', 'DO IMÓVEL')}
-    <p class="dim pequeno" style="margin:0">Fotos são reduzidas automaticamente antes de enviar. Limite de ${LIMITE_ARQUIVO_MB} MB por arquivo.</p>`;
+    <p class="dim pequeno" style="margin:0">Toque em <strong>Pendente</strong> / <strong>Entregue</strong> para trocar. Documentos que vencem (matrícula, certidões…) valem ${30} dias a partir do dia marcado como entregue.</p>`;
 }
 
 // ---------- ações ----------
@@ -188,9 +227,12 @@ $('#tela-cliente').addEventListener('click', async e => {
 
     case 'status': await comTrava(b, async () => {
       const novo = d.status === 'recebido' ? 'pendente' : 'recebido';
-      const { error } = await supa.from('documentos').update({ status: novo }).eq('id', d.id);
+      const dados = { status: novo };
+      // Validade conta a partir do dia em que foi entregue; voltando para pendente, limpa
+      if(d.validade_dias) dados.validade = novo === 'recebido' ? dataISO(somaDias(new Date(), d.validade_dias)) : null;
+      const { error } = await supa.from('documentos').update(dados).eq('id', d.id);
       if(error) return erroSupa(error, 'mudar a situação do documento');
-      d.status = novo; atualizarAvisoDoc(d); desenharDocumentos();
+      Object.assign(d, dados); atualizarAvisoDoc(d); desenharDocumentos();
     }); break;
 
     case 'enviar':

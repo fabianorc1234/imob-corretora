@@ -69,7 +69,7 @@ function desenharFicha(){
         <h2 style="margin-top:6px">${vend ? 'Imóvel dele' : 'O que procura'}</h2>
         ${procura.length ? `<div class="tags-procura">${procura.map(p => `<span>${esc(p)}</span>`).join('')}</div>` : '<div class="dim pequeno">Nada preenchido. Use "Editar".</div>'}
         <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px">
-          ${['fechado','perdido'].includes(c.etapa) && !c.arquivado ? '<button type="button" class="btn" data-acao="arquivar">Arquivar negócio e baixar documentos</button>' : ''}
+          ${['fechado','perdido'].includes(c.etapa) && !c.arquivado ? '<button type="button" class="btn" data-acao="arquivar">Arquivar negócio</button>' : ''}
           <button type="button" class="btn btn-perigo-leve btn-pequeno" data-acao="excluir">Excluir cliente</button>
         </div>
       </section>

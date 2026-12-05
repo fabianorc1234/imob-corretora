@@ -64,7 +64,7 @@ function situacaoDoc(d){
     if(n < 0) return { txt:'Vencido', cls:'tag-vermelho', alerta:true, dias:n };
     if(n <= 5) return { txt: n === 0 ? 'Vence hoje' : `Vence em ${n} dia${n > 1 ? 's' : ''}`, cls:'tag-vermelho', alerta:true, dias:n };
   }
-  if(d.status === 'recebido') return { txt:'Recebido', cls:'tag-verde', alerta:false };
+  if(d.status === 'recebido') return { txt:'✓ Entregue', cls:'tag-verde', alerta:false };
   return { txt:'Pendente', cls:'tag-ambar', alerta:false };
 }
 
