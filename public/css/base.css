@@ -84,8 +84,7 @@ button{font:inherit;cursor:pointer}
 /* Login */
 .login-fundo{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(#0F3D36 0 38%, var(--fundo) 38%)}
 .login-caixa{width:min(380px,100%);background:#fff;border-radius:18px;padding:28px;box-shadow:0 10px 40px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:14px}
-.login-logo{width:52px;height:52px;border-radius:14px;background:#2E8B74;display:flex;align-items:center;justify-content:center}
-.login-logo svg{width:28px;height:28px}
+.login-logo{width:60px;height:60px;display:block}
 .login-caixa h1{font-size:24px}
 .login-caixa .sub{margin:-10px 0 4px;color:var(--dim)}
 .erro{margin:0;color:var(--vermelho);font-size:13px}

@@ -3,24 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Meu Painel · Corretora</title>
-<link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<title>ImobSystem</title>
+<link rel="icon" type="image/svg+xml" href="img/logo.svg?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon.png?v=2">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=2">
+<link rel="manifest" href="manifest.webmanifest?v=2">
+<meta name="apple-mobile-web-app-title" content="ImobSystem">
 <meta name="theme-color" content="#0F3D36">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<link rel="stylesheet" href="css/base.css?v=20261205a">
-<link rel="stylesheet" href="css/telas.css?v=20261205a">
+<link rel="stylesheet" href="css/base.css?v=20261205b">
+<link rel="stylesheet" href="css/telas.css?v=20261205b">
 </head>
 <body>
 
 <!-- ================= LOGIN ================= -->
 <div id="tela-login" class="login-fundo" hidden>
   <div class="login-caixa">
-    <div class="login-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>
-    <h1>Meu Painel</h1>
+    <img class="login-logo" src="img/logo.svg?v=2" alt="ImobSystem">
+    <h1>ImobSystem</h1>
     <p class="sub">Corretora de imóveis</p>
     <label class="campo">E-mail<input type="email" id="login-email" autocomplete="username" placeholder="seuemail@gmail.com"></label>
     <label class="campo">Senha<input type="password" id="login-senha" autocomplete="current-password" placeholder="••••••••"></label>
@@ -33,8 +35,8 @@
 <div id="app" hidden>
   <nav id="menu-lateral" aria-label="Menu principal">
     <div class="marca">
-      <div class="marca-icone"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>
-      <div><div class="marca-nome">Meu Painel</div><div class="marca-sub">Corretora de imóveis</div></div>
+      <div class="marca-icone"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M38 58V90H82V58" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="26,62 60,34 94,62" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><rect x="53" y="70" width="14" height="20" rx="2" fill="#7FD1B9"/></svg></div>
+      <div><div class="marca-nome">ImobSystem</div><div class="marca-sub">Corretora de imóveis</div></div>
     </div>
     <a href="#meu-dia" class="menu-item" data-tela="meu-dia">Meu dia</a>
     <a href="#clientes" class="menu-item" data-tela="clientes">Clientes</a>
