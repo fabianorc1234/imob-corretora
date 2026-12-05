@@ -68,8 +68,14 @@ function situacaoDoc(d){
   return { txt:'Pendente', cls:'tag-ambar', alerta:false };
 }
 
+// Documentos só contam (avisos, lembretes, "pendentes") com o cliente de Proposta em diante
+const ETAPAS_COM_DOCS = ['proposta','documentacao','fechado'];
+function docsQueContam(){
+  const ok = new Set(DADOS.clientes.filter(c => ETAPAS_COM_DOCS.includes(c.etapa)).map(c => c.id));
+  return DADOS.docsAviso.filter(d => ok.has(d.cliente_id));
+}
 function docsPendentesDoCliente(id){
-  return DADOS.docsAviso.filter(d => d.cliente_id === id && d.status === 'pendente');
+  return docsQueContam().filter(d => d.cliente_id === id && d.status === 'pendente');
 }
 
 function semContatoHa(c){ return diasEntre(new Date(c.ultimo_contato || c.criado_em), new Date()); }

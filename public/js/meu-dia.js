@@ -16,7 +16,7 @@ function desenharMeuDia(){
   const idsAtivos = new Set(DADOS.clientes.map(c => c.id));
   const compsHoje = mdComps.filter(c => mesmoDia(new Date(c.inicio), hoje));
   const compsAmanha = mdComps.filter(c => mesmoDia(new Date(c.inicio), amanha));
-  const pendentes = DADOS.docsAviso.filter(d => d.status === 'pendente' && idsAtivos.has(d.cliente_id));
+  const pendentes = docsQueContam().filter(d => d.status === 'pendente' && idsAtivos.has(d.cliente_id));
   const semContato = ativos.filter(c => semContatoHa(c) >= DIAS_SEM_CONTATO);
   const negociando = DADOS.clientes.filter(c => ['visitando','proposta','documentacao'].includes(c.etapa));
   const h = new Date().getHours();
@@ -24,7 +24,7 @@ function desenharMeuDia(){
   const abertosHoje = compsHoje.filter(c => !c.concluido).length;
 
   // ---- avisos de documentos ----
-  const docsAlerta = DADOS.docsAviso
+  const docsAlerta = docsQueContam()
     .filter(d => idsAtivos.has(d.cliente_id))
     .map(d => ({ d, s: situacaoDoc(d), c: clientePorId(d.cliente_id) }))
     .filter(x => x.s.alerta && x.c)

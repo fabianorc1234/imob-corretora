@@ -25,7 +25,7 @@ const MODELOS_CHECKLIST = {
 
 // (05/12/2026) Documentos só a partir da Proposta, sem envio de arquivos:
 // cada item é só Pendente ↔ Entregue (o cliente manda pelo WhatsApp).
-const ETAPAS_COM_DOCS = ['proposta','documentacao','fechado'];
+// (ETAPAS_COM_DOCS fica em dados.js)
 
 // Cliente chegou em Proposta (ou depois) e ainda não tem lista → monta sozinho, tudo Pendente
 async function garantirChecklist(c){
@@ -58,8 +58,9 @@ function desenharDocumentos(){
   const vend = c.tipo === 'vendedor';
   const etapaComDocs = ETAPAS_COM_DOCS.includes(c.etapa);
 
-  // Antes da Proposta não precisa de documentos: a parte fica escondida
-  box.hidden = !docs.length && !etapaComDocs;
+  // Antes da Proposta (ou se voltou para Novo contato/Visitando/Perdido) a parte fica escondida.
+  // A lista não é apagada: se voltar para Proposta, aparece de novo como estava.
+  box.hidden = !etapaComDocs && !(c.arquivado && docs.length);
   if(box.hidden) return;
 
   // Chegou na Proposta sem lista (ex.: mudou de etapa no outro aparelho) → monta sozinho
