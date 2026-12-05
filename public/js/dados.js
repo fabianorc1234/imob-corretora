@@ -10,6 +10,7 @@ const DADOS = {
   docsAviso: [],         // documentos pendentes ou com validade
   lembretesRecentes: [], // lembretes de WhatsApp enviados nos últimos dias
   perfil: { nome:'' },
+  comissoes: [],
   imoveis: null,         // Imóveis: carregados na 1ª vez que precisar
   interessados: [],
   carregadoEm: 0
@@ -23,8 +24,11 @@ async function carregarBase(){
     supa.from('clientes').select(COLS_CLIENTE).eq('arquivado', false).order('etapa_desde', { ascending:false }),
     supa.from('documentos').select('id,cliente_id,nome,status,validade').or('status.eq.pendente,validade.not.is.null'),
     supa.from('anotacoes').select('cliente_id,lembrete,criado_em').not('lembrete', 'is', null).gte('criado_em', desde),
-    supa.from('perfil').select('nome').maybeSingle()
+    supa.from('perfil').select('*').maybeSingle()
   ]);
+  // Comissões: poucas por ano — carrega todas (se a tabela ainda não existir, segue sem elas)
+  const com = await supa.from('comissoes').select('*').order('criado_em', { ascending:false });
+  DADOS.comissoes = com.error ? [] : (com.data || []);
   const erro = cli.error || docs.error || lem.error || per.error;
   if(erro){ erroSupa(erro, 'carregar os dados'); return false; }
   DADOS.clientes = cli.data || [];

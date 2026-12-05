@@ -153,6 +153,7 @@ async function mudarEtapa(c, nova, motivo){
   guardarClienteLocal(c);
   await supa.from('anotacoes').insert({ cliente_id: c.id, tipo:'etapa', texto:`Etapa: ${nomeEtapa(antes)} → ${nomeEtapa(nova)}${motivo ? ' (' + motivo + ')' : ''}` });
   avisar(`${primeiroNome(c.nome)} foi para "${nomeEtapa(nova)}".`);
+  aoMudarEtapaComissao(c, antes, nova);
   return true;
 }
 
@@ -215,8 +216,10 @@ $('#btn-salvar-cliente').addEventListener('click', () => comTrava($('#btn-salvar
     if(error) return erroSupa(error, 'salvar o cliente');
     Object.assign(cliEditando, data);
     guardarClienteLocal(data);
-    if(etapaAntes !== data.etapa)
+    if(etapaAntes !== data.etapa){
       await supa.from('anotacoes').insert({ cliente_id: data.id, tipo:'etapa', texto:`Etapa: ${nomeEtapa(etapaAntes)} → ${nomeEtapa(data.etapa)}` });
+      aoMudarEtapaComissao(clientePorId(data.id) || data, etapaAntes, data.etapa);
+    }
     fecharModal('modal-cliente');
     avisar('Cliente salvo.');
     mostrarTelaAtual();
@@ -228,6 +231,7 @@ $('#btn-salvar-cliente').addEventListener('click', () => comTrava($('#btn-salvar
     guardarClienteLocal(data);
     fecharModal('modal-cliente');
     avisar('Cliente cadastrado.');
+    if(['proposta','documentacao','fechado'].includes(data.etapa)) aoMudarEtapaComissao(data, 'novo', data.etapa);
     // Vendedor: já abre o cadastro do imóvel dele, com o que foi digitado aqui
     if(data.tipo === 'vendedor') abrirCaptacaoDepois = { clienteId: data.id, sugestao: sugestaoDoCliente(data) };
     location.hash = '#cliente/' + data.id;

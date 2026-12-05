@@ -31,6 +31,13 @@ function desenharMeuDia(){
     .sort((a, b) => a.s.dias - b.s.dias)
     .slice(0, 6);
 
+  // ---- comissões que podem ser esquecidas ----
+  const hojeISO = dataISO(hoje);
+  const comIds = new Set((DADOS.comissoes || []).map(k => k.cliente_id));
+  const fechadosSemCom = DADOS.clientes.filter(c => c.etapa === 'fechado' && !comIds.has(c.id));
+  const comAtrasadas = (DADOS.comissoes || []).filter(k => k.status === 'a_receber' && k.data_prevista && k.data_prevista < hojeISO);
+  const temAtencao = docsAlerta.length || fechadosSemCom.length || comAtrasadas.length;
+
   // ---- lembretes de WhatsApp ----
   const lembretes = [];
   compsAmanha.filter(cp => cp.cliente_id && !cp.concluido).forEach(cp => {
@@ -100,11 +107,21 @@ function desenharMeuDia(){
 
       <section class="cartao" style="flex:2 1 300px">
         <h2>Precisa de atenção</h2>
+        ${comAtrasadas.map(k => { const c = k.cliente_id ? clientePorId(k.cliente_id) : null; return `
+          <div class="alerta alerta-vermelho">
+            <div><small>COMISSÃO ATRASADA</small>${fmtDinheiro(k.valor_comissao)}${c ? ' · ' + esc(c.nome) : ''} — previsto ${deISO(k.data_prevista).toLocaleDateString('pt-BR')}</div>
+            <button type="button" class="btn btn-pequeno" data-acao="com-recebida" data-id="${k.id}">Recebida</button>
+          </div>`; }).join('')}
+        ${fechadosSemCom.map(c => `
+          <div class="alerta alerta-ambar">
+            <div><small>VENDA FECHADA SEM COMISSÃO</small>${esc(c.nome)}</div>
+            <button type="button" class="btn btn-pequeno" data-acao="com-lancar" data-id="${c.id}">Lançar</button>
+          </div>`).join('')}
         ${docsAlerta.length ? docsAlerta.map(x => `
           <a class="alerta alerta-${x.s.dias < 0 ? 'vermelho' : 'ambar'}" href="#cliente/${x.c.id}">
             <div><small>${x.s.dias < 0 ? 'DOCUMENTO VENCIDO' : 'DOCUMENTO VENCENDO'}</small>${esc(x.d.nome)} · ${esc(x.c.nome)}</div>
             <span class="tag ${x.s.cls}">${esc(x.s.txt)}</span>
-          </a>`).join('') : '<div class="vazio">Nenhum documento vencendo. 👍</div>'}
+          </a>`).join('') : (temAtencao ? '' : '<div class="vazio">Tudo em dia. 👍</div>')}
       </section>
     </div>
 
@@ -138,6 +155,8 @@ $('#tela-meu-dia').addEventListener('click', e => {
   const el = $('#tela-meu-dia');
   const acao = b.dataset.acao;
   if(acao === 'novo-cliente') return abrirFormCliente();
+  if(acao === 'com-recebida'){ const k = (DADOS.comissoes || []).find(x => x.id === b.dataset.id); if(k) marcarComissaoRecebida(k); return; }
+  if(acao === 'com-lancar') return abrirFormComissao(null, { clienteId: b.dataset.id, fechamento: true });
   if(acao === 'novo-comp') return abrirFormCompromisso({ data: new Date() });
   if(acao === 'editar-comp'){ const cp = mdComps.find(x => x.id === b.dataset.id); if(cp) abrirFormCompromisso({ comp: cp }); return; }
   if(acao === 'confirmar'){

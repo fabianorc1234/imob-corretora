@@ -22,8 +22,8 @@ function iniciarTempoReal(){
     .on('postgres_changes', { event:'DELETE', schema:'public', table:'imoveis' }, () => trImoveis())
     .on('postgres_changes', { event:'*', schema:'public', table:'imovel_interessados', filter: filtro }, () => trImoveis())
     .on('postgres_changes', { event:'DELETE', schema:'public', table:'imovel_interessados' }, () => trImoveis())
-    .on('postgres_changes', { event:'*', schema:'public', table:'comissoes', filter: filtro }, () => { trComissoesMudou = true; trAgendar(); })
-    .on('postgres_changes', { event:'DELETE', schema:'public', table:'comissoes' }, () => { trComissoesMudou = true; trAgendar(); })
+    .on('postgres_changes', { event:'*', schema:'public', table:'comissoes', filter: filtro }, p => trComissao(p))
+    .on('postgres_changes', { event:'DELETE', schema:'public', table:'comissoes' }, p => trComissao(p))
     .on('postgres_changes', { event:'*', schema:'public', table:'compromissos', filter: filtro }, () => trAgendar())
     .on('postgres_changes', { event:'DELETE', schema:'public', table:'compromissos' }, () => trAgendar())
     .subscribe(status => {
@@ -36,8 +36,13 @@ function iniciarTempoReal(){
 }
 
 // Imóveis/comissões: listas pequenas — marca para buscar de novo só se estiverem na tela
-let trImoveisMudou = false, trComissoesMudou = false;
+let trImoveisMudou = false;
 function trImoveis(){ trImoveisMudou = true; trAgendar(); }
+function trComissao(p){
+  if(p.eventType === 'DELETE'){ const id = p.old && p.old.id; if(id) DADOS.comissoes = (DADOS.comissoes || []).filter(k => k.id !== id); }
+  else guardarComissaoLocal(p.new);
+  trAgendar();
+}
 
 // ---- aplica a mudança só no que já está guardado na tela ----
 function trCliente(p){
@@ -104,7 +109,7 @@ async function trRedesenhar(){
     trImoveisMudou = false;
     if(['imoveis','cliente','comissoes'].includes(tela)) await carregarImoveis(true); else DADOS.imoveis = null;
   }
-  if(tela === 'comissoes'){ trComissoesMudou = false; return telaComissoes(); }
+  if(tela === 'comissoes') return desenharComissoes();
   if(tela === 'imoveis') return desenharImoveis();
   if(tela === 'clientes') desenharClientes();
   // Meu dia e Agenda: busca só os compromissos da tela (lista pequena)

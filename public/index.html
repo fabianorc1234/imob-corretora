@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<link rel="stylesheet" href="css/base.css?v=20261204h">
-<link rel="stylesheet" href="css/telas.css?v=20261204h">
+<link rel="stylesheet" href="css/base.css?v=20261205a">
+<link rel="stylesheet" href="css/telas.css?v=20261205a">
 </head>
 <body>
 
@@ -80,6 +80,16 @@
       <div class="barra"><div class="barra-cheia" id="conta-espaco-barra"></div></div>
       <p class="dim pequeno">O plano gratuito tem 1 GB. Para liberar espaço, arquive os negócios fechados (baixa um ZIP com os documentos).</p>
     </div>
+    <details class="trocar-senha">
+      <summary>Regra da comissão</summary>
+      <div class="grade-2" style="margin-top:10px">
+        <label class="campo col-2">Comissão total da venda (%)<input type="text" id="conta-com-total" inputmode="decimal"></label>
+        <label class="campo">Sua parte se captou (% da comissão)<input type="text" id="conta-com-captou" inputmode="decimal"></label>
+        <label class="campo">Sua parte se vendeu (% da comissão)<input type="text" id="conta-com-vendeu" inputmode="decimal"></label>
+        <label class="campo col-2">Sua parte se captou e vendeu (% da comissão)<input type="text" id="conta-com-ambos" inputmode="decimal"></label>
+      </div>
+      <p class="dim pequeno">Ex.: venda de R$ 500.000 × 6% = R$ 30.000 de comissão; se você vendeu (30%), sua parte é R$ 9.000.</p>
+    </details>
     <details class="trocar-senha">
       <summary>Trocar senha</summary>
       <label class="campo">Nova senha<input type="password" id="conta-senha1" autocomplete="new-password"></label>
@@ -258,12 +268,14 @@
 <div class="modal" id="modal-comissao" hidden role="dialog" aria-labelledby="t-com">
   <div class="modal-cab"><h2 id="t-com">Nova comissão</h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
   <div class="modal-corpo">
+    <div class="alerta alerta-ambar" id="com-dica" hidden><div>Parabéns pela venda! 🎉 Confira o valor da venda e o seu papel. Ao salvar, a comissão fica como <strong>A receber</strong>. Se souber, coloque a previsão de pagamento.</div></div>
     <div class="grade-2">
       <label class="campo">Cliente<select id="com-cliente"></select></label>
       <label class="campo">Imóvel<select id="com-imovel"></select></label>
       <label class="campo col-2">Descrição (opcional)<input type="text" id="com-descricao" maxlength="120" placeholder="Ex.: Venda apto Vila Mariana"></label>
       <label class="campo">Valor da venda (R$)<input type="text" id="com-venda" inputmode="decimal"></label>
-      <label class="campo">Percentual (%)<input type="text" id="com-pct" inputmode="decimal" placeholder="6"></label>
+      <label class="campo">Comissão total da venda (%)<input type="text" id="com-pct" inputmode="decimal" placeholder="6"></label>
+      <label class="campo col-2">Seu papel no negócio<select id="com-papel"></select></label>
       <label class="campo col-2">Sua comissão (R$) — calcula sozinho, mas pode mudar<input type="text" id="com-valor" inputmode="decimal"></label>
       <label class="campo">Situação
         <select id="com-status"><option value="previsto">Previsto (em negociação)</option><option value="a_receber">A receber (venda assinada)</option><option value="recebido">Recebido</option></select>
@@ -271,6 +283,7 @@
       <label class="campo">Previsão de pagamento<input type="date" id="com-data-prev"></label>
       <label class="campo" id="com-data-rec-box">Recebido em<input type="date" id="com-data-rec"></label>
       <label class="campo col-2">Observação<textarea id="com-obs" rows="2" maxlength="1000"></textarea></label>
+      <label class="check col-2" id="com-vendido-box"><input type="checkbox" id="com-vendido" checked> Marcar o imóvel como vendido</label>
     </div>
   </div>
   <div class="modal-rodape">
@@ -309,24 +322,24 @@
 <div id="avisos" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-<script src="js/config.js?v=20261204h"></script>
-<script src="js/base.js?v=20261204h"></script>
-<script src="js/dados.js?v=20261204h"></script>
-<script src="js/whatsapp.js?v=20261204h"></script>
-<script src="js/login.js?v=20261204h"></script>
-<script src="js/inatividade.js?v=20261204h"></script>
-<script src="js/conta.js?v=20261204h"></script>
-<script src="js/meu-dia.js?v=20261204h"></script>
-<script src="js/clientes.js?v=20261204h"></script>
-<script src="js/cliente-ficha.js?v=20261204h"></script>
-<script src="js/documentos.js?v=20261204h"></script>
-<script src="js/visualizador.js?v=20261204h"></script>
-<script src="js/arquivar.js?v=20261204h"></script>
-<script src="js/agenda.js?v=20261204h"></script>
-<script src="js/imoveis.js?v=20261204h"></script>
-<script src="js/comissoes.js?v=20261204h"></script>
-<script src="js/tempo-real.js?v=20261204h"></script>
-<script src="js/app.js?v=20261204h"></script>
-<script src="js/main.js?v=20261204h"></script>
+<script src="js/config.js?v=20261205a"></script>
+<script src="js/base.js?v=20261205a"></script>
+<script src="js/dados.js?v=20261205a"></script>
+<script src="js/whatsapp.js?v=20261205a"></script>
+<script src="js/login.js?v=20261205a"></script>
+<script src="js/inatividade.js?v=20261205a"></script>
+<script src="js/conta.js?v=20261205a"></script>
+<script src="js/meu-dia.js?v=20261205a"></script>
+<script src="js/clientes.js?v=20261205a"></script>
+<script src="js/cliente-ficha.js?v=20261205a"></script>
+<script src="js/documentos.js?v=20261205a"></script>
+<script src="js/visualizador.js?v=20261205a"></script>
+<script src="js/arquivar.js?v=20261205a"></script>
+<script src="js/agenda.js?v=20261205a"></script>
+<script src="js/imoveis.js?v=20261205a"></script>
+<script src="js/comissoes.js?v=20261205a"></script>
+<script src="js/tempo-real.js?v=20261205a"></script>
+<script src="js/app.js?v=20261205a"></script>
+<script src="js/main.js?v=20261205a"></script>
 </body>
 </html>

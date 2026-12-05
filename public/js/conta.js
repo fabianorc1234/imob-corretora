@@ -3,6 +3,9 @@
 async function abrirConta(){
   $('#conta-email').textContent = CURRENT_USER ? CURRENT_USER.email : '';
   $('#conta-nome').value = DADOS.perfil.nome || '';
+  const cfg = cfgCom(), br = v => String(v).replace('.', ',');
+  $('#conta-com-total').value = br(cfg.total); $('#conta-com-captou').value = br(cfg.captou);
+  $('#conta-com-vendeu').value = br(cfg.vendeu); $('#conta-com-ambos').value = br(cfg.ambos);
   $('#conta-senha1').value = ''; $('#conta-senha2').value = '';
   $('#conta-espaco-txt').textContent = '…';
   abrirModal('modal-conta');
@@ -21,9 +24,13 @@ $('#btn-sair').addEventListener('click', sair);
 
 $('#btn-salvar-conta').addEventListener('click', () => comTrava($('#btn-salvar-conta'), async () => {
   const nome = $('#conta-nome').value.trim();
-  const { error } = await supa.from('perfil').upsert({ id: CURRENT_USER.id, nome, atualizado_em: new Date().toISOString() });
-  if(error) return erroSupa(error, 'salvar seu nome');
-  DADOS.perfil.nome = nome;
+  const pct = s => { const v = lerNumero($(s).value.replace('.', ',')); return v === null ? null : v; };
+  const dados = { id: CURRENT_USER.id, nome, atualizado_em: new Date().toISOString(),
+    com_total: pct('#conta-com-total') ?? 6, com_captou: pct('#conta-com-captou') ?? 15,
+    com_vendeu: pct('#conta-com-vendeu') ?? 30, com_ambos: pct('#conta-com-ambos') ?? 45 };
+  const { error } = await supa.from('perfil').upsert(dados);
+  if(error) return erroSupa(error, 'salvar');
+  Object.assign(DADOS.perfil, dados);
   fecharModal('modal-conta');
   avisar('Salvo.');
 }));

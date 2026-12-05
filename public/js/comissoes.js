@@ -1,25 +1,109 @@
-// Comissões: quanto ela já recebeu no ano, quanto tem a receber e quanto está previsto
-// nos negócios em andamento. Lançamento manual (a parte dela pode variar por negócio).
+// Comissões: criadas e atualizadas SOZINHAS conforme o cliente anda nas etapas,
+// para não esquecer nenhuma.
+//   Proposta/Documentação → cria "Previsto" (valor do imóvel × regra da imobiliária)
+//   Fechado               → janela "Venda fechada! Confirme a comissão" → "A receber"
+//   Volta p/ Novo/Visitando ou Perdido → apaga a comissão PREVISTA desse cliente
+// Regra (muda em "Sua conta"): 6% da venda; corretora 15% captou / 30% vendeu / 45% os dois.
 
 const STATUS_COM = {
   previsto:  { nome:'Previsto',  tag:'' },
   a_receber: { nome:'A receber', tag:'tag-ambar' },
   recebido:  { nome:'Recebido',  tag:'tag-verde' }
 };
+const PAPEIS = { captou:'Captou', vendeu:'Vendeu', ambos:'Captou e vendeu' };
 let comAno = new Date().getFullYear();
-let comLista = null;
 
-async function telaComissoes(){
-  const el = $('#tela-comissoes');
-  if(!comLista) el.innerHTML = '<div class="carregando">Carregando…</div>';
+function cfgCom(){
+  const p = DADOS.perfil || {};
+  const n = (v, d) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? d : Number(v);
+  return { total: n(p.com_total, 6), captou: n(p.com_captou, 15), vendeu: n(p.com_vendeu, 30), ambos: n(p.com_ambos, 45) };
+}
+const pctPapel = papel => cfgCom()[papel] || 0;
+function calcComissao(venda, total, papel){
+  if(!venda || !total || !papel) return 0;
+  return Math.round(venda * total / 100 * pctPapel(papel)) / 100;
+}
+
+// ---------- AUTOMÁTICO ----------
+// Qual imóvel e qual papel dela neste negócio
+function sugerirComissao(c){
+  const imos = DADOS.imoveis || [];
+  const pref = l => l.find(i => i.status === 'negociacao') || l.find(i => i.status === 'disponivel') || l[0] || null;
+  let im = null, papel;
+  if(c.tipo === 'vendedor'){
+    im = pref(imos.filter(i => i.proprietario_id === c.id));
+    papel = 'captou';
+  } else {
+    const ids = (DADOS.interessados || []).filter(x => x.cliente_id === c.id).map(x => x.imovel_id);
+    im = pref(imos.filter(i => ids.includes(i.id)));
+    papel = im ? 'ambos' : 'vendeu'; // imóvel da lista dela = captação dela
+  }
+  return { imovel_id: im ? im.id : null, papel, valor_venda: (im && im.valor) || c.procura_valor_max || null };
+}
+
+function comissaoDoNegocio(c, imovelId){
+  return (DADOS.comissoes || []).find(k => k.cliente_id === c.id)
+    || (imovelId ? (DADOS.comissoes || []).find(k => k.imovel_id === imovelId && k.status !== 'recebido') : null)
+    || null;
+}
+
+async function garantirComissaoPrevista(c){
   await carregarImoveis();
-  // Busca só: o que ainda não foi recebido + o que foi recebido no ano escolhido
-  const { data, error } = await supa.from('comissoes')
-    .select('id,cliente_id,imovel_id,descricao,valor_venda,percentual,valor_comissao,status,data_prevista,data_recebida,observacao,criado_em')
-    .or(`status.neq.recebido,and(data_recebida.gte.${comAno}-01-01,data_recebida.lte.${comAno}-12-31)`)
-    .order('criado_em', { ascending:false });
-  if(error) return erroSupa(error, 'carregar as comissões');
-  comLista = data || [];
+  const s = sugerirComissao(c);
+  const existente = comissaoDoNegocio(c, s.imovel_id);
+  if(existente){
+    // Ela já tinha a comissão de captação deste imóvel e agora trouxe o comprador → captou e vendeu
+    if(existente.papel === 'captou' && c.tipo === 'comprador' && existente.imovel_id && existente.imovel_id === s.imovel_id){
+      const dados = { papel:'ambos', valor_comissao: calcComissao(existente.valor_venda, existente.percentual, 'ambos') || existente.valor_comissao };
+      const { error } = await supa.from('comissoes').update(dados).eq('id', existente.id);
+      if(!error){ Object.assign(existente, dados); avisar(`Comissão atualizada: você captou e vendeu (${fmtDinheiro(dados.valor_comissao)}).`); }
+    }
+    return existente;
+  }
+  const total = cfgCom().total;
+  const dados = { cliente_id: c.id, imovel_id: s.imovel_id, papel: s.papel, valor_venda: s.valor_venda,
+    percentual: total, valor_comissao: calcComissao(s.valor_venda, total, s.papel), status:'previsto', descricao:'', observacao:'' };
+  const { data, error } = await supa.from('comissoes').insert(dados).select('*').single();
+  if(error){ erroSupa(error, 'lançar a comissão prevista'); return null; }
+  guardarComissaoLocal(data);
+  avisar(data.valor_comissao ? `Comissão prevista lançada: ${fmtDinheiro(data.valor_comissao)}.` : 'Comissão prevista lançada (falta o valor da venda).');
+  return data;
+}
+
+async function aoMudarEtapaComissao(c, antes, nova){
+  try {
+    if(nova === 'proposta' || nova === 'documentacao'){
+      await garantirComissaoPrevista(c);
+    } else if(nova === 'fechado'){
+      const k = await garantirComissaoPrevista(c);
+      abrirFormComissao(k, { clienteId: c.id, fechamento: true });
+    } else if(['novo','visitando','perdido'].includes(nova)){
+      const prev = (DADOS.comissoes || []).filter(k => k.cliente_id === c.id && k.status === 'previsto');
+      if(!prev.length) return;
+      const { error } = await supa.from('comissoes').delete().in('id', prev.map(k => k.id));
+      if(!error){ DADOS.comissoes = DADOS.comissoes.filter(k => !prev.includes(k)); avisar('Comissão prevista retirada.'); }
+    }
+  } catch(e){ console.error(e); }
+}
+
+function guardarComissaoLocal(k){
+  DADOS.comissoes = DADOS.comissoes || [];
+  const i = DADOS.comissoes.findIndex(x => x.id === k.id);
+  if(i >= 0) DADOS.comissoes[i] = { ...DADOS.comissoes[i], ...k }; else DADOS.comissoes.unshift(k);
+}
+
+async function marcarComissaoRecebida(k){
+  const dados = { status:'recebido', data_recebida: dataISO(new Date()) };
+  const { error } = await supa.from('comissoes').update(dados).eq('id', k.id);
+  if(error) return erroSupa(error, 'marcar como recebida');
+  Object.assign(k, dados);
+  avisar(`Comissão de ${fmtDinheiro(k.valor_comissao)} marcada como recebida.`);
+  mostrarTelaAtual();
+}
+
+// ---------- TELA ----------
+async function telaComissoes(){
+  await carregarImoveis();
   desenharComissoes();
 }
 
@@ -30,11 +114,15 @@ function nomeComissao(k){
 
 function desenharComissoes(){
   const el = $('#tela-comissoes');
-  const soma = st => comLista.filter(k => k.status === st).reduce((s, k) => s + Number(k.valor_comissao || 0), 0);
-  const recebidos = comLista.filter(k => k.status === 'recebido');
+  // Mostra: o que ainda não foi recebido + o que foi recebido no ano escolhido
+  const doAno = (DADOS.comissoes || []).filter(k => k.status !== 'recebido' || (k.data_recebida && k.data_recebida.startsWith(String(comAno))));
+  const soma = st => doAno.filter(k => k.status === st).reduce((s, k) => s + Number(k.valor_comissao || 0), 0);
+  const recebidos = doAno.filter(k => k.status === 'recebido');
   const ordem = { a_receber:0, previsto:1, recebido:2 };
-  const lista = [...comLista].sort((a, b) => ordem[a.status] - ordem[b.status] || String(b.data_recebida || b.data_prevista || '').localeCompare(String(a.data_recebida || a.data_prevista || '')));
+  const lista = [...doAno].sort((a, b) => ordem[a.status] - ordem[b.status] || String(b.data_recebida || b.data_prevista || '').localeCompare(String(a.data_recebida || a.data_prevista || '')));
   const fmtD = d => d ? deISO(d).toLocaleDateString('pt-BR') : '';
+  const hoje = dataISO(new Date());
+  const cfg = cfgCom();
 
   el.innerHTML = `
     <div class="cab-tela">
@@ -48,79 +136,89 @@ function desenharComissoes(){
     </div>
     <div class="kpis">
       <div class="kpi"><div class="kpi-rot">Recebido em ${comAno}</div><div class="kpi-num" style="color:var(--verde)">${fmtDinheiro(soma('recebido')) || 'R$ 0'}</div><div class="dim pequeno">${recebidos.length} venda${recebidos.length !== 1 ? 's' : ''}</div></div>
-      <div class="kpi"><div class="kpi-rot">A receber</div><div class="kpi-num" style="color:var(--ambar)">${fmtDinheiro(soma('a_receber')) || 'R$ 0'}</div><div class="dim pequeno">vendas assinadas, aguardando pagamento</div></div>
-      <div class="kpi"><div class="kpi-rot">Previsto em negociação</div><div class="kpi-num">${fmtDinheiro(soma('previsto')) || 'R$ 0'}</div><div class="dim pequeno">propostas e documentação</div></div>
+      <div class="kpi"><div class="kpi-rot">A receber</div><div class="kpi-num" style="color:var(--ambar)">${fmtDinheiro(soma('a_receber')) || 'R$ 0'}</div><div class="dim pequeno">vendas fechadas, aguardando pagamento</div></div>
+      <div class="kpi"><div class="kpi-rot">Previsto em negociação</div><div class="kpi-num">${fmtDinheiro(soma('previsto')) || 'R$ 0'}</div><div class="dim pequeno">clientes em proposta e documentação</div></div>
     </div>
     <section class="cartao">
-      <h2 style="margin-bottom:12px">Lançamentos</h2>
+      <h2 style="margin-bottom:6px">Lançamentos</h2>
+      <p class="dim pequeno" style="margin:0 0 12px">Regra: ${String(cfg.total).replace('.', ',')}% da venda · sua parte ${cfg.captou}% se captou, ${cfg.vendeu}% se vendeu, ${cfg.ambos}% se captou e vendeu (muda em "Sua conta"). As comissões são lançadas sozinhas quando o cliente vai para Proposta.</p>
       ${lista.length ? `<div class="tabela-box"><table class="tabela">
-        <thead><tr><th>Imóvel / descrição</th><th>Cliente</th><th class="num">Venda</th><th class="num">%</th><th class="num">Comissão</th><th>Situação</th><th>Data</th></tr></thead>
+        <thead><tr><th>Imóvel / descrição</th><th>Cliente</th><th>Papel</th><th class="num">Venda</th><th class="num">Comissão</th><th>Situação</th><th>Data</th><th></th></tr></thead>
         <tbody>${lista.map(k => {
           const c = k.cliente_id ? clientePorId(k.cliente_id) : null;
           const st = STATUS_COM[k.status];
+          const atrasada = k.status === 'a_receber' && k.data_prevista && k.data_prevista < hoje;
           const data = k.status === 'recebido' ? fmtD(k.data_recebida) : (k.data_prevista ? 'prev. ' + fmtD(k.data_prevista) : '');
           return `<tr data-id="${k.id}" tabindex="0">
             <td>${esc(nomeComissao(k))}</td>
             <td>${c ? esc(c.nome) : '<span class="dim">—</span>'}</td>
-            <td class="num">${k.valor_venda ? fmtDinheiro(k.valor_venda) : ''}</td>
-            <td class="num">${k.percentual ? String(k.percentual).replace('.', ',') + '%' : ''}</td>
-            <td class="num"><strong>${fmtDinheiro(k.valor_comissao)}</strong></td>
-            <td><span class="tag ${st.tag}">${st.nome}</span></td>
-            <td class="dim">${data}</td></tr>`;
+            <td class="dim">${k.papel ? PAPEIS[k.papel] : ''}</td>
+            <td class="num">${k.valor_venda ? fmtDinheiro(k.valor_venda) : '<span class="tag tag-ambar">falta valor</span>'}</td>
+            <td class="num"><strong>${fmtDinheiro(k.valor_comissao) || 'R$ 0'}</strong></td>
+            <td><span class="tag ${atrasada ? 'tag-vermelho' : st.tag}">${atrasada ? 'Atrasada' : st.nome}</span></td>
+            <td class="dim">${data}</td>
+            <td>${k.status === 'a_receber' ? `<button type="button" class="btn btn-pequeno" data-com="recebida">Recebida</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>
         <p class="dim pequeno" style="margin:10px 0 0">Clique numa linha para editar. Os recebidos de outros anos aparecem trocando o ano no topo.</p>`
-      : '<div class="vazio">Nenhuma comissão lançada. Use "+ Lançar comissão" — ou o botão na ficha de um cliente em Proposta, Documentação ou Fechado.</div>'}
+      : '<div class="vazio">Nenhuma comissão ainda. Elas aparecem sozinhas quando um cliente vai para Proposta.</div>'}
     </section>`;
 }
 
 const telaCom = $('#tela-comissoes');
 telaCom.addEventListener('click', e => {
   const b = e.target.closest('[data-com]');
+  const tr = e.target.closest('tr[data-id]');
+  const k = tr ? (DADOS.comissoes || []).find(x => x.id === tr.dataset.id) : null;
   if(b){
     if(b.dataset.com === 'novo') return abrirFormComissao(null);
+    if(b.dataset.com === 'recebida') return k && marcarComissaoRecebida(k);
     comAno += b.dataset.com === 'ano+' ? 1 : -1;
-    return telaComissoes();
+    return desenharComissoes();
   }
-  const tr = e.target.closest('tr[data-id]');
-  if(tr){ const k = comLista.find(x => x.id === tr.dataset.id); if(k) abrirFormComissao(k); }
+  if(k) abrirFormComissao(k);
 });
 telaCom.addEventListener('keydown', e => {
   if(e.key !== 'Enter') return;
   const tr = e.target.closest('tr[data-id]');
-  if(tr){ const k = comLista.find(x => x.id === tr.dataset.id); if(k) abrirFormComissao(k); }
+  const k = tr ? (DADOS.comissoes || []).find(x => x.id === tr.dataset.id) : null;
+  if(k) abrirFormComissao(k);
 });
 
 // ---------- JANELA ----------
 let comEditando = null;
+let comFechamento = false;
+const brNum = v => v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits:2 });
 
-async function abrirFormComissao(k, { clienteId = null } = {}){
+async function abrirFormComissao(k, { clienteId = null, fechamento = false } = {}){
   await carregarImoveis();
-  comEditando = k;
-  $('#t-com').textContent = k ? 'Editar comissão' : 'Nova comissão';
+  comEditando = k; comFechamento = fechamento;
+  const cfg = cfgCom();
+  $('#t-com').textContent = fechamento ? 'Venda fechada! Confirme a comissão' : (k ? 'Editar comissão' : 'Nova comissão');
+  $('#com-dica').hidden = !fechamento;
   const cid = k ? k.cliente_id : clienteId;
+  const c = cid ? clientePorId(cid) : null;
+  const s = !k && c ? sugerirComissao(c) : null;
   preencherSelectClientes($('#com-cliente'), { incluir: cid, vazio:'— Sem cliente —' });
   $('#com-cliente').value = cid || '';
-  const imos = (DADOS.imoveis || []);
-  let imoId = k ? k.imovel_id : null;
-  if(!k && cid){ // sugere o imóvel ligado ao cliente
-    const lig = (DADOS.interessados || []).find(x => x.cliente_id === cid);
-    const dele = imos.find(i => i.proprietario_id === cid);
-    imoId = (lig && lig.imovel_id) || (dele && dele.id) || null;
-  }
+  const imos = DADOS.imoveis || [];
+  const imoId = k ? k.imovel_id : (s ? s.imovel_id : null);
   $('#com-imovel').innerHTML = '<option value="">— Sem imóvel —</option>' + imos.map(i => `<option value="${i.id}">${esc(i.titulo)}${i.bairro ? ' · ' + esc(i.bairro) : ''}</option>`).join('');
   $('#com-imovel').value = imoId || '';
-  const im = imoId ? imovelPorId(imoId) : null;
-  const br = v => v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits:2 });
-  $('#com-descricao').value = k ? k.descricao : '';
-  $('#com-venda').value = k ? br(k.valor_venda) : (im && im.valor ? br(im.valor) : '');
-  $('#com-pct').value = k ? br(k.percentual) : '';
-  $('#com-valor').value = k ? br(k.valor_comissao) : '';
-  const etapa = cid && clientePorId(cid) ? clientePorId(cid).etapa : '';
-  $('#com-status').value = k ? k.status : (etapa === 'fechado' ? 'a_receber' : 'previsto');
+  $('#com-papel').innerHTML = Object.entries(PAPEIS).map(([id, n]) => `<option value="${id}">${n} (${cfg[id]}% da comissão)</option>`).join('');
+  $('#com-papel').value = (k && k.papel) || (s && s.papel) || 'vendeu';
+  $('#com-descricao').value = (k && k.descricao) || '';
+  $('#com-venda').value = brNum(k ? k.valor_venda : (s && s.valor_venda));
+  $('#com-pct').value = brNum(k && k.percentual ? k.percentual : cfg.total);
+  $('#com-valor').value = k ? brNum(k.valor_comissao) : '';
+  if(!k) calcularComissaoForm();
+  $('#com-status').value = fechamento ? (k && k.status === 'recebido' ? 'recebido' : 'a_receber') : (k ? k.status : 'previsto');
   $('#com-data-prev').value = k && k.data_prevista ? k.data_prevista : '';
   $('#com-data-rec').value = k && k.data_recebida ? k.data_recebida : '';
-  $('#com-obs').value = k ? k.observacao : '';
+  $('#com-obs').value = (k && k.observacao) || '';
   $('#btn-excluir-comissao').hidden = !k;
+  const im = imoId ? imovelPorId(imoId) : null;
+  $('#com-vendido-box').hidden = !(fechamento && im && im.status !== 'vendido');
+  $('#com-vendido').checked = true;
   ajustarStatusCom();
   abrirModal('modal-comissao');
 }
@@ -132,40 +230,51 @@ function ajustarStatusCom(){
 }
 $('#com-status').addEventListener('change', ajustarStatusCom);
 
-// Valor da venda × % → comissão (ela pode mudar o resultado à mão)
-function calcularComissao(){
-  const v = lerNumero($('#com-venda').value), p = lerNumero($('#com-pct').value.replace('.', ','));
-  if(v && p) $('#com-valor').value = (Math.round(v * p) / 100).toLocaleString('pt-BR', { maximumFractionDigits:2 });
+// Venda × comissão total × papel → sua comissão (ela pode mudar o resultado à mão)
+function calcularComissaoForm(){
+  const v = lerNumero($('#com-venda').value), t = lerNumero($('#com-pct').value.replace('.', ','));
+  const valor = calcComissao(v, t, $('#com-papel').value);
+  if(valor) $('#com-valor').value = brNum(valor);
 }
-$('#com-venda').addEventListener('input', calcularComissao);
-$('#com-pct').addEventListener('input', calcularComissao);
+['#com-venda', '#com-pct'].forEach(s => $(s).addEventListener('input', calcularComissaoForm));
+$('#com-papel').addEventListener('change', calcularComissaoForm);
 $('#com-imovel').addEventListener('change', () => {
   const im = imovelPorId($('#com-imovel').value);
-  if(im && im.valor && !$('#com-venda').value){ $('#com-venda').value = Number(im.valor).toLocaleString('pt-BR'); calcularComissao(); }
+  if(im && im.valor){ $('#com-venda').value = brNum(im.valor); calcularComissaoForm(); }
 });
 
 $('#btn-salvar-comissao').addEventListener('click', () => comTrava($('#btn-salvar-comissao'), async () => {
   const valor = lerNumero($('#com-valor').value);
-  if(!valor) return avisar('Preencha o valor da sua comissão (ou a venda e o %).', true);
   const status = $('#com-status').value;
+  if(!valor && status !== 'previsto') return avisar('Preencha o valor da venda (ou o valor da sua comissão).', true);
   const dados = {
     cliente_id: $('#com-cliente').value || null,
     imovel_id: $('#com-imovel').value || null,
     descricao: $('#com-descricao').value.trim(),
+    papel: $('#com-papel').value,
     valor_venda: lerNumero($('#com-venda').value),
     percentual: lerNumero($('#com-pct').value.replace('.', ',')),
-    valor_comissao: valor,
+    valor_comissao: valor || 0,
     status,
     data_prevista: $('#com-data-prev').value || null,
     data_recebida: status === 'recebido' ? ($('#com-data-rec').value || dataISO(new Date())) : null,
     observacao: $('#com-obs').value.trim()
   };
-  const req = comEditando ? supa.from('comissoes').update(dados).eq('id', comEditando.id) : supa.from('comissoes').insert(dados);
-  const { error } = await req;
+  const req = comEditando
+    ? supa.from('comissoes').update(dados).eq('id', comEditando.id).select('*').single()
+    : supa.from('comissoes').insert(dados).select('*').single();
+  const { data, error } = await req;
   if(error) return erroSupa(error, 'salvar a comissão');
+  guardarComissaoLocal(data);
+  // Fechou a venda: marca o imóvel como vendido
+  if(comFechamento && dados.imovel_id && !$('#com-vendido-box').hidden && $('#com-vendido').checked){
+    const { error: eI } = await supa.from('imoveis').update({ status:'vendido' }).eq('id', dados.imovel_id);
+    const im = imovelPorId(dados.imovel_id);
+    if(!eI && im) im.status = 'vendido';
+  }
   fecharModal('modal-comissao');
   avisar('Comissão salva.');
-  if(rotaAtual().tela === 'comissoes') telaComissoes();
+  mostrarTelaAtual();
 }));
 
 $('#btn-excluir-comissao').addEventListener('click', async () => {
@@ -174,6 +283,7 @@ $('#btn-excluir-comissao').addEventListener('click', async () => {
   if(!ok) return;
   const { error } = await supa.from('comissoes').delete().eq('id', comEditando.id);
   if(error) return erroSupa(error, 'excluir a comissão');
+  DADOS.comissoes = DADOS.comissoes.filter(k => k.id !== comEditando.id);
   fecharModal('modal-comissao');
-  if(rotaAtual().tela === 'comissoes') telaComissoes();
+  mostrarTelaAtual();
 });
