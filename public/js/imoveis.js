@@ -4,13 +4,16 @@
 // baixa de novo a cada visita (economiza egress).
 
 const BUCKET_FOTOS = 'fotos-imoveis';
+// Etapas do imóvel (funil de venda da captação) — desde 05/12/2026
 const STATUS_IMOVEL = {
-  disponivel: { nome:'Disponível',    tag:'tag-verde' },
-  negociacao: { nome:'Em negociação', tag:'tag-ambar' },
-  vendido:    { nome:'Vendido',       tag:'tag-azul' },
-  suspenso:   { nome:'Suspenso',      tag:'' }
+  disponivel:   { nome:'Disponível',   tag:'tag-verde' },
+  proposta:     { nome:'Proposta',     tag:'tag-ambar' },
+  documentacao: { nome:'Documentação', tag:'tag-roxo' },
+  vendido:      { nome:'Vendido',      tag:'tag-azul' },
+  suspenso:     { nome:'Suspenso',     tag:'' }
 };
-const COLS_IMOVEL = 'id,titulo,tipo,bairro,endereco,valor,quartos,vagas,area,codigo,link_anuncio,status,proprietario_id,foto_path,observacoes,criado_em';
+const ETAPAS_IMO_NEGOCIO = ['proposta','documentacao','vendido'];
+const COLS_IMOVEL = 'id,titulo,tipo,bairro,endereco,valor,quartos,vagas,area,codigo,link_anuncio,status,proprietario_id,comprador_id,etapa_desde,foto_path,observacoes,criado_em';
 
 // Carrega imóveis + interessados uma vez (lista pequena) e guarda
 async function carregarImoveis(forcar = false){
@@ -30,12 +33,32 @@ function resumoImovel(i){
   return [i.tipo, i.quartos ? `${i.quartos} qts` : '', i.area ? `${Number(i.area).toLocaleString('pt-BR')} m²` : '', i.vagas ? `${i.vagas} vaga${i.vagas > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
 }
 
-// ---------- TELA ----------
-const filtroImo = { status:'ativos', busca:'' };
+// ---------- TELA (colunas por etapa) ----------
+const filtroImo = { busca:'' };
 
 async function telaImoveis(){
   if(!DADOS.imoveis) $('#tela-imoveis').innerHTML = '<div class="carregando">Carregando…</div>';
   if(await carregarImoveis()) desenharImoveis();
+}
+
+function nomeComprador(i){
+  if(!ETAPAS_IMO_NEGOCIO.includes(i.status)) return '';
+  const c = i.comprador_id ? clientePorId(i.comprador_id) : null;
+  return c ? c.nome : 'Outro corretor';
+}
+
+function cardImovel(i, arrastavel){
+  const dono = i.proprietario_id ? clientePorId(i.proprietario_id) : null;
+  const comp = nomeComprador(i);
+  const pend = docsQueContam().filter(d => d.imovel_id === i.id && d.status === 'pendente').length;
+  return `<a class="card-imo" href="#imovel/${i.id}" data-id="${i.id}" ${arrastavel ? 'draggable="true"' : ''}>
+    <div class="capa-mini">${i.foto_path ? `<img src="${esc(fotoUrl(i.foto_path))}" alt="" loading="lazy">` : ''}${i.codigo ? `<span>Cód. ${esc(i.codigo)}</span>` : ''}</div>
+    <div class="nome">${esc(i.titulo)}</div>
+    <div class="res">${esc([i.bairro, i.valor ? fmtDinheiro(i.valor) : ''].filter(Boolean).join(' · '))}</div>
+    ${dono ? `<div class="res">Prop.: ${esc(dono.nome)}</div>` : ''}
+    ${comp ? `<div class="res comprador">Comprador: ${esc(comp)}</div>` : ''}
+    ${pend ? `<div class="tags"><span class="tag tag-ambar">${pend} doc${pend > 1 ? 's' : ''} pendente${pend > 1 ? 's' : ''}</span></div>` : ''}
+  </a>`;
 }
 
 function desenharImoveis(){
@@ -44,58 +67,66 @@ function desenharImoveis(){
   const tinhaFoco = buscaAntes && document.activeElement === buscaAntes;
   const todos = DADOS.imoveis || [];
   const b = filtroImo.busca.trim().toLowerCase();
-  const lista = todos.filter(i => {
-    if(filtroImo.status === 'ativos' && !['disponivel','negociacao'].includes(i.status)) return false;
-    if(filtroImo.status !== 'ativos' && filtroImo.status !== 'todos' && i.status !== filtroImo.status) return false;
-    if(b && ![i.titulo, i.bairro, i.endereco, i.codigo, i.tipo].join(' ').toLowerCase().includes(b)) return false;
-    return true;
-  });
-  const chips = [['ativos','Ativos'],['disponivel','Disponíveis'],['negociacao','Em negociação'],['vendido','Vendidos'],['suspenso','Suspensos'],['todos','Todos']];
+  const passa = i => !b || [i.titulo, i.bairro, i.endereco, i.codigo, i.tipo,
+    (clientePorId(i.proprietario_id) || {}).nome].join(' ').toLowerCase().includes(b);
+  const computador = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   el.innerHTML = `
     <div class="cab-tela">
-      <div><h1>Imóveis</h1><div class="dim">Suas captações: foto de capa + link do anúncio no site da imobiliária</div></div>
+      <div><h1>Imóveis</h1><div class="dim">Suas captações · ${todos.length} imóve${todos.length !== 1 ? 'is' : 'l'}</div></div>
       <div class="acoes"><button type="button" class="btn btn-primario" data-imo="novo">+ Nova captação</button></div>
     </div>
     <div class="filtros">
       <label style="flex:1 1 240px;display:flex"><span hidden>Buscar imóvel</span>
-        <input type="search" class="busca" id="imo-busca" placeholder="Buscar por título, bairro ou código" value="${esc(filtroImo.busca)}"></label>
-      ${chips.map(([id, nome]) => `<button type="button" class="chip ${filtroImo.status === id ? 'ativo' : ''}" data-imo-chip="${id}">${nome}${id === 'todos' ? ` (${todos.length})` : ''}</button>`).join('')}
+        <input type="search" class="busca" id="imo-busca" placeholder="Buscar por título, bairro, código ou proprietário" value="${esc(filtroImo.busca)}"></label>
     </div>
-    ${lista.length ? `<div class="grade-imoveis">${lista.map(i => {
-      const st = STATUS_IMOVEL[i.status] || STATUS_IMOVEL.disponivel;
-      const nInt = (DADOS.interessados || []).filter(x => x.imovel_id === i.id).length;
-      const dono = i.proprietario_id ? clientePorId(i.proprietario_id) : null;
-      return `<article class="card-imovel" data-id="${i.id}">
-        <div class="capa">${i.foto_path ? `<img src="${esc(fotoUrl(i.foto_path))}" alt="" loading="lazy">` : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>'}
-          <span class="tag ${st.tag} capa-status">${st.nome}</span>${i.codigo ? `<span class="capa-codigo">Cód. ${esc(i.codigo)}</span>` : ''}</div>
-        <div class="corpo">
-          <h2>${esc(i.titulo)}</h2>
-          <div class="dim pequeno">${esc([i.bairro, i.endereco].filter(Boolean).join(' · ') || ' ')}</div>
-          ${i.valor ? `<div class="preco">${fmtDinheiro(i.valor)}</div>` : ''}
-          <div class="linha-info"><span>${esc(resumoImovel(i))}</span>
-            <button type="button" class="link-btn" data-imo="interessados">${nInt ? `${nInt} interessado${nInt > 1 ? 's' : ''}` : '+ interessado'}</button></div>
-          ${dono ? `<div class="pequeno">Proprietário: <a href="#cliente/${dono.id}">${esc(dono.nome)}</a></div>` : ''}
-          <div class="acoes-card">
-            ${i.link_anuncio ? `<a class="btn btn-pequeno btn-whats" href="${esc(i.link_anuncio)}" target="_blank" rel="noopener">Ver anúncio no site ↗</a>` : '<span class="dim pequeno">Sem link do anúncio</span>'}
-            <button type="button" class="btn btn-pequeno" data-imo="editar">Editar</button>
-          </div>
-        </div>
-      </article>`;
-    }).join('')}</div>` : `<div class="vazio">${todos.length ? 'Nenhum imóvel neste filtro.' : 'Nenhuma captação cadastrada ainda. Clique em "+ Nova captação".'}</div>`}`;
+    ${todos.length ? `<div class="quadro"><div class="quadro-colunas">
+      ${Object.entries(STATUS_IMOVEL).map(([id, st]) => {
+        const lista = todos.filter(i => i.status === id && passa(i))
+          .sort((a, b2) => new Date(b2.etapa_desde || b2.criado_em) - new Date(a.etapa_desde || a.criado_em));
+        return `<section class="coluna coluna-imo ${id}" data-etapa-imo="${id}">
+          <h2>${st.nome} <span>${lista.length}</span></h2>
+          ${lista.map(i => cardImovel(i, computador)).join('')}
+          ${!lista.length ? '<div class="dim pequeno" style="padding:6px">Vazio</div>' : ''}
+        </section>`;
+      }).join('')}
+    </div></div>
+    ${computador ? '<p class="dim pequeno">Arraste o cartão para outra coluna para mudar a etapa. No celular, mude a etapa dentro do imóvel.</p>' : ''}`
+    : '<div class="vazio">Nenhuma captação cadastrada ainda. Clique em "+ Nova captação".</div>'}`;
   if(tinhaFoco){ const x = $('#imo-busca'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }
 }
 
 const telaImo = $('#tela-imoveis');
 telaImo.addEventListener('input', e => { if(e.target.id === 'imo-busca'){ filtroImo.busca = e.target.value; desenharImoveis(); } });
 telaImo.addEventListener('click', e => {
-  const chip = e.target.closest('[data-imo-chip]');
-  if(chip){ filtroImo.status = chip.dataset.imoChip; desenharImoveis(); return; }
   const b = e.target.closest('[data-imo]'); if(!b) return;
-  const card = b.closest('.card-imovel');
-  const i = card ? imovelPorId(card.dataset.id) : null;
   if(b.dataset.imo === 'novo') abrirFormImovel(null);
-  else if(b.dataset.imo === 'editar' && i) abrirFormImovel(i);
-  else if(b.dataset.imo === 'interessados' && i) abrirInteressados(i);
+});
+
+// Arrastar e soltar (computador)
+let arrastandoImo = null;
+telaImo.addEventListener('dragstart', e => {
+  const card = e.target.closest('.card-imo'); if(!card) return;
+  arrastandoImo = card.dataset.id;
+  card.classList.add('arrastando');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', arrastandoImo);
+});
+telaImo.addEventListener('dragend', () => {
+  arrastandoImo = null;
+  $$('.card-imo.arrastando, .coluna.arrastando-sobre', telaImo).forEach(x => x.classList.remove('arrastando', 'arrastando-sobre'));
+});
+telaImo.addEventListener('dragover', e => {
+  const col = e.target.closest('.coluna'); if(!col || !arrastandoImo) return;
+  e.preventDefault();
+  $$('.coluna.arrastando-sobre', telaImo).forEach(x => x !== col && x.classList.remove('arrastando-sobre'));
+  col.classList.add('arrastando-sobre');
+});
+telaImo.addEventListener('drop', async e => {
+  const col = e.target.closest('.coluna'); if(!col || !arrastandoImo) return;
+  e.preventDefault();
+  const im = imovelPorId(arrastandoImo); arrastandoImo = null;
+  if(im && im.status !== col.dataset.etapaImo) await mudarEtapaImovel(im, col.dataset.etapaImo);
+  desenharImoveis();
 });
 
 // O que ela digitou em "Imóvel dele" no cadastro do vendedor vira o rascunho do imóvel
@@ -173,19 +204,20 @@ $('#btn-salvar-imovel').addEventListener('click', () => comTrava($('#btn-salvar-
   if(link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
   const num = v => v === '' ? null : Number(v);
   const dados = {
-    titulo, tipo: $('#imo-tipo').value, status: $('#imo-status').value,
+    titulo, tipo: $('#imo-tipo').value,
     bairro: $('#imo-bairro').value.trim(), endereco: $('#imo-endereco').value.trim(),
     valor: lerNumero($('#imo-valor').value), quartos: num($('#imo-quartos').value), vagas: num($('#imo-vagas').value),
     area: lerNumero($('#imo-area').value.replace('.', ',')), codigo: $('#imo-codigo').value.trim(), link_anuncio: link,
     proprietario_id: $('#imo-proprietario').value || null, observacoes: $('#imo-obs').value.trim()
   };
+  const etapaEscolhida = $('#imo-status').value;
   let im;
   if(imoEditando){
     const { data, error } = await supa.from('imoveis').update(dados).eq('id', imoEditando.id).select(COLS_IMOVEL).single();
     if(error) return erroSupa(error, 'salvar o imóvel');
     im = data;
   } else {
-    const { data, error } = await supa.from('imoveis').insert(dados).select(COLS_IMOVEL).single();
+    const { data, error } = await supa.from('imoveis').insert({ ...dados, status:'disponivel' }).select(COLS_IMOVEL).single();
     if(error) return erroSupa(error, 'cadastrar o imóvel');
     im = data;
   }
@@ -209,20 +241,23 @@ $('#btn-salvar-imovel').addEventListener('click', () => comTrava($('#btn-salvar-
   if(k >= 0) DADOS.imoveis[k] = im; else DADOS.imoveis.unshift(im);
   fecharModal('modal-imovel');
   avisar('Imóvel salvo.');
+  // Mudou a etapa pela janela → mesmo caminho do arrastar (comprador, documentos, comissão)
+  if(etapaEscolhida !== im.status) await mudarEtapaImovel(im, etapaEscolhida);
   mostrarTelaAtual();
 }));
 
 $('#btn-excluir-imovel').addEventListener('click', async () => {
   const i = imoEditando; if(!i) return;
-  const ok = await confirmar(`Excluir "${i.titulo}"?`, 'Apaga a captação, a foto de capa e a lista de interessados. Comissões ligadas a ele continuam, só sem o imóvel.', { sim:'Excluir', perigo:true });
+  const ok = await confirmar(`Excluir "${i.titulo}"?`, 'Apaga a captação, a foto de capa, a lista de documentos e de interessados. Comissões ligadas a ele continuam, só sem o imóvel.', { sim:'Excluir', perigo:true });
   if(!ok) return;
   const { error } = await supa.from('imoveis').delete().eq('id', i.id);
   if(error) return erroSupa(error, 'excluir o imóvel');
   if(i.foto_path) await supa.storage.from(BUCKET_FOTOS).remove([i.foto_path]);
   DADOS.imoveis = DADOS.imoveis.filter(x => x.id !== i.id);
   DADOS.interessados = DADOS.interessados.filter(x => x.imovel_id !== i.id);
+  DADOS.docsAviso = DADOS.docsAviso.filter(d => d.imovel_id !== i.id);
   fecharModal('modal-imovel');
-  mostrarTelaAtual();
+  if(rotaAtual().tela === 'imovel') location.hash = '#imoveis'; else mostrarTelaAtual();
 });
 
 // ---------- INTERESSADOS ----------
@@ -259,14 +294,18 @@ async function ligarInteresse(imovelId, clienteId){
   const { data, error } = await supa.from('imovel_interessados').insert({ imovel_id: imovelId, cliente_id: clienteId }).select('id,imovel_id,cliente_id').single();
   if(error){ erroSupa(error, 'ligar o cliente ao imóvel'); return false; }
   DADOS.interessados.push(data);
-  const r = rotaAtual().tela; if(r === 'imoveis') desenharImoveis(); else if(r === 'cliente') desenharFicha();
+  redesenharImoveisNaTela();
   return true;
+}
+function redesenharImoveisNaTela(){
+  const r = rotaAtual().tela;
+  if(r === 'imoveis') desenharImoveis(); else if(r === 'cliente' && ficha) desenharFicha(); else if(r === 'imovel' && fichaImo) desenharFichaImovel();
 }
 async function desligarInteresse(id){
   const { error } = await supa.from('imovel_interessados').delete().eq('id', id);
   if(error){ erroSupa(error, 'tirar o interessado'); return false; }
   DADOS.interessados = DADOS.interessados.filter(x => x.id !== id);
-  const r = rotaAtual().tela; if(r === 'imoveis') desenharImoveis(); else if(r === 'cliente') desenharFicha();
+  redesenharImoveisNaTela();
   return true;
 }
 
@@ -278,10 +317,13 @@ function htmlImoveisDaFicha(c){
     return (dele.length ? dele.map(i => miniImovel(i)).join('') : '<div class="dim pequeno">Nenhum imóvel cadastrado para ele.</div>') +
       (c.arquivado ? '' : '<button type="button" class="btn btn-pequeno" data-acao="captar">+ Cadastrar imóvel dele</button>');
   }
-  const ligs = DADOS.interessados.filter(x => x.cliente_id === c.id).map(x => ({ x, i: imovelPorId(x.imovel_id) })).filter(y => y.i);
-  const ja = new Set(ligs.map(y => y.i.id));
-  const opc = DADOS.imoveis.filter(i => !ja.has(i.id) && ['disponivel','negociacao'].includes(i.status));
-  return (ligs.length ? ligs.map(({ x, i }) => miniImovel(i, x.id)).join('') : '<div class="dim pequeno">Nenhum imóvel ligado.</div>') +
+  const negocio = DADOS.imoveis.find(i => i.comprador_id === c.id && ETAPAS_IMO_NEGOCIO.includes(i.status));
+  const ligs = DADOS.interessados.filter(x => x.cliente_id === c.id).map(x => ({ x, i: imovelPorId(x.imovel_id) }))
+    .filter(y => y.i && (!negocio || y.i.id !== negocio.id));
+  const ja = new Set(ligs.map(y => y.i.id)); if(negocio) ja.add(negocio.id);
+  const opc = DADOS.imoveis.filter(i => !ja.has(i.id) && i.status === 'disponivel');
+  return (negocio ? `<div class="dim pequeno" style="font-weight:600">NEGOCIANDO</div>${miniImovel(negocio)}<div class="dim pequeno" style="font-weight:600;margin-top:4px">OUTROS DE INTERESSE</div>` : '') +
+    (ligs.length ? ligs.map(({ x, i }) => miniImovel(i, x.id)).join('') : '<div class="dim pequeno">Nenhum imóvel ligado.</div>') +
     (opc.length && !c.arquivado ? `<div style="display:flex;gap:8px"><label style="flex:1"><span hidden>Imóvel</span><select id="ficha-imovel-add" class="select-etapa" style="width:100%;border-radius:10px">
       <option value="">Ligar a um imóvel…</option>${opc.map(i => `<option value="${i.id}">${esc(i.titulo)}${i.bairro ? ' · ' + esc(i.bairro) : ''}</option>`).join('')}</select></label>
       <button type="button" class="btn btn-pequeno" data-acao="ligar-imovel">Ligar</button></div>` : '');
@@ -290,7 +332,7 @@ function miniImovel(i, ligacaoId){
   const st = STATUS_IMOVEL[i.status] || STATUS_IMOVEL.disponivel;
   return `<div class="mini-imovel">
     ${i.foto_path ? `<img src="${esc(fotoUrl(i.foto_path))}" alt="" loading="lazy">` : '<div class="mini-sem-foto"></div>'}
-    <div class="info"><a href="#imoveis">${esc(i.titulo)}</a><div class="dim pequeno">${esc([i.bairro, i.valor ? fmtDinheiro(i.valor) : ''].filter(Boolean).join(' · '))} <span class="tag ${st.tag}">${st.nome}</span></div>
+    <div class="info"><a href="#imovel/${i.id}">${esc(i.titulo)}</a><div class="dim pequeno">${esc([i.bairro, i.valor ? fmtDinheiro(i.valor) : ''].filter(Boolean).join(' · '))} <span class="tag ${st.tag}">${st.nome}</span></div>
       ${i.link_anuncio ? `<a class="pequeno" href="${esc(i.link_anuncio)}" target="_blank" rel="noopener">Ver anúncio ↗</a>` : ''}</div>
     ${ligacaoId ? `<button type="button" class="btn-fechar" style="width:36px;height:36px;font-size:20px" data-acao="desligar-imovel" data-id="${ligacaoId}" aria-label="Tirar ligação">×</button>` : ''}
   </div>`;

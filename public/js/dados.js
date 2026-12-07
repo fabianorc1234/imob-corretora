@@ -22,7 +22,7 @@ async function carregarBase(){
   const desde = somaDias(inicioDoDia(), -8).toISOString();
   const [cli, docs, lem, per] = await Promise.all([
     supa.from('clientes').select(COLS_CLIENTE).eq('arquivado', false).order('etapa_desde', { ascending:false }),
-    supa.from('documentos').select('id,cliente_id,nome,status,validade').or('status.eq.pendente,validade.not.is.null'),
+    supa.from('documentos').select('id,cliente_id,imovel_id,nome,status,validade').or('status.eq.pendente,validade.not.is.null'),
     supa.from('anotacoes').select('cliente_id,lembrete,criado_em').not('lembrete', 'is', null).gte('criado_em', desde),
     supa.from('perfil').select('*').maybeSingle()
   ]);
@@ -35,6 +35,8 @@ async function carregarBase(){
   DADOS.docsAviso = docs.data || [];
   DADOS.lembretesRecentes = lem.data || [];
   DADOS.perfil = per.data || { nome:'' };
+  // Imóveis: lista pequena, sempre junto (o funil dos imóveis aparece no Meu dia)
+  if(!(await carregarImoveis(true))) return false;
   DADOS.carregadoEm = Date.now();
   return true;
 }
@@ -70,9 +72,11 @@ function situacaoDoc(d){
 
 // Documentos só contam (avisos, lembretes, "pendentes") com o cliente de Proposta em diante
 const ETAPAS_COM_DOCS = ['proposta','documentacao','fechado'];
+// (comprador de Proposta em diante; imóvel de Proposta até Vendido)
 function docsQueContam(){
-  const ok = new Set(DADOS.clientes.filter(c => ETAPAS_COM_DOCS.includes(c.etapa)).map(c => c.id));
-  return DADOS.docsAviso.filter(d => ok.has(d.cliente_id));
+  const ok = new Set(DADOS.clientes.filter(c => c.tipo !== 'vendedor' && ETAPAS_COM_DOCS.includes(c.etapa)).map(c => c.id));
+  const okImo = new Set((DADOS.imoveis || []).filter(i => ['proposta','documentacao','vendido'].includes(i.status)).map(i => i.id));
+  return DADOS.docsAviso.filter(d => d.cliente_id ? ok.has(d.cliente_id) : okImo.has(d.imovel_id));
 }
 function docsPendentesDoCliente(id){
   return docsQueContam().filter(d => d.cliente_id === id && d.status === 'pendente');

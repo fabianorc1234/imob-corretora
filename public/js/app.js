@@ -7,6 +7,7 @@ const TELAS = {
   'cliente': p => telaCliente(p),
   'agenda': () => telaAgenda(),
   'imoveis': () => telaImoveis(),
+  'imovel': p => telaImovel(p),
   'comissoes': () => telaComissoes()
 };
 
@@ -19,9 +20,9 @@ function mostrarTelaAtual(){
   if(!CURRENT_USER) return;
   const { tela, param } = rotaAtual();
   $$('.tela').forEach(t => t.hidden = t.id !== 'tela-' + tela);
-  const menu = tela === 'cliente' ? 'clientes' : tela;
+  const menu = tela === 'cliente' ? 'clientes' : (tela === 'imovel' ? 'imoveis' : tela);
   $$('[data-tela]').forEach(a => a.classList.toggle('ativo', a.dataset.tela === menu));
-  $('#btn-menu-mb').classList.toggle('ativo', ['imoveis','comissoes'].includes(tela));
+  $('#btn-menu-mb').classList.toggle('ativo', ['imoveis','imovel','comissoes'].includes(tela));
   TELAS[tela](param);
 }
 

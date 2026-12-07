@@ -75,6 +75,22 @@
 .card-cli .res{font-size:13px;color:var(--dim);margin-top:3px}
 .card-cli .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .card-cli .barra{height:6px;margin-top:8px}
+.coluna-imo.vendido{background:var(--verde-suave)}
+.coluna-imo.suspenso{background:#F1F1EF}
+.card-imo{display:block;background:#fff;border:1px solid var(--borda);border-radius:10px;padding:10px;text-decoration:none;color:inherit;cursor:pointer}
+.card-imo:hover{border-color:var(--borda-forte)}
+.card-imo[draggable="true"]{cursor:grab}
+.card-imo.arrastando{opacity:.5}
+.card-imo .capa-mini{position:relative;height:84px;border-radius:7px;background:#E6ECE8;overflow:hidden;margin-bottom:8px}
+.card-imo .capa-mini img{width:100%;height:100%;object-fit:cover;display:block}
+.card-imo .capa-mini span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:2px 6px;border-radius:6px}
+.card-imo .nome{font-weight:600;font-size:14px}
+.card-imo .res{font-size:13px;color:var(--dim);margin-top:3px}
+.card-imo .res.comprador{color:var(--ambar);font-weight:600}
+.card-imo .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.imo-capa-ficha{width:72px;height:72px;flex:0 0 72px;border-radius:14px;overflow:hidden;background:var(--verde-suave);display:flex;align-items:center;justify-content:center}
+.imo-capa-ficha img{width:100%;height:100%;object-fit:cover}
+.imo-capa-ficha svg{width:34px;height:34px;fill:none;stroke:var(--verde);stroke-width:1.8}
 .lista-simples{display:flex;flex-direction:column;gap:8px}
 
 /* ---------- FICHA DO CLIENTE ---------- */

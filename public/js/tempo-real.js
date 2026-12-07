@@ -19,10 +19,10 @@ function iniciarTempoReal(){
     .on('postgres_changes', { event:'DELETE', schema:'public', table:'documentos' }, p => trDocumento(p))
     .on('postgres_changes', { event:'*', schema:'public', table:'anotacoes', filter: filtro }, p => trAnotacao(p))
     .on('postgres_changes', { event:'DELETE', schema:'public', table:'anotacoes' }, p => trAnotacao(p))
-    .on('postgres_changes', { event:'*', schema:'public', table:'imoveis', filter: filtro }, () => trImoveis())
-    .on('postgres_changes', { event:'DELETE', schema:'public', table:'imoveis' }, () => trImoveis())
-    .on('postgres_changes', { event:'*', schema:'public', table:'imovel_interessados', filter: filtro }, () => trImoveis())
-    .on('postgres_changes', { event:'DELETE', schema:'public', table:'imovel_interessados' }, () => trImoveis())
+    .on('postgres_changes', { event:'*', schema:'public', table:'imoveis', filter: filtro }, p => trImovel(p))
+    .on('postgres_changes', { event:'DELETE', schema:'public', table:'imoveis' }, p => trImovel(p))
+    .on('postgres_changes', { event:'*', schema:'public', table:'imovel_interessados', filter: filtro }, p => trInteresse(p))
+    .on('postgres_changes', { event:'DELETE', schema:'public', table:'imovel_interessados' }, p => trInteresse(p))
     .on('postgres_changes', { event:'*', schema:'public', table:'comissoes', filter: filtro }, p => trComissao(p))
     .on('postgres_changes', { event:'DELETE', schema:'public', table:'comissoes' }, p => trComissao(p))
     .on('postgres_changes', { event:'*', schema:'public', table:'compromissos', filter: filtro }, () => trAgendar())
@@ -49,7 +49,7 @@ async function trRecuperar(){
   trRecuperando = true;
   try {
     if(!(await carregarBase())) return;
-    trImoveisMudou = true;           // imóveis: busca de novo só se a tela precisar
+    // (imóveis já vêm junto no carregarBase)
     arquivadosCache = null;          // lista de arquivados: busca de novo quando abrir
     trTelaInteira = true;            // ficha do cliente: recarrega documentos e histórico
     trAgendar();
@@ -71,9 +71,28 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', trAoVoltar);
 window.addEventListener('pageshow', e => { if(e.persisted) { trSaiuEm = trSaiuEm || 1; trAoVoltar(); } });
 
-// Imóveis/comissões: listas pequenas — marca para buscar de novo só se estiverem na tela
+// Imóveis: aplica só a linha que mudou (não busca a lista de novo)
 let trImoveisMudou = false;
 function trImoveis(){ trImoveisMudou = true; trAgendar(); }
+function trImovel(p){
+  if(!DADOS.imoveis){ trAgendar(); return; }
+  if(p.eventType === 'DELETE'){
+    const id = p.old && p.old.id; if(!id) return;
+    DADOS.imoveis = DADOS.imoveis.filter(i => i.id !== id);
+    DADOS.interessados = (DADOS.interessados || []).filter(x => x.imovel_id !== id);
+    DADOS.docsAviso = DADOS.docsAviso.filter(d => d.imovel_id !== id);
+  } else {
+    const i = DADOS.imoveis.findIndex(x => x.id === p.new.id);
+    if(i >= 0) Object.assign(DADOS.imoveis[i], p.new); else DADOS.imoveis.unshift(p.new);
+  }
+  trAgendar();
+}
+function trInteresse(p){
+  DADOS.interessados = DADOS.interessados || [];
+  if(p.eventType === 'DELETE'){ const id = p.old && p.old.id; if(id) DADOS.interessados = DADOS.interessados.filter(x => x.id !== id); }
+  else if(!DADOS.interessados.find(x => x.id === p.new.id)) DADOS.interessados.push({ id:p.new.id, imovel_id:p.new.imovel_id, cliente_id:p.new.cliente_id });
+  trAgendar();
+}
 function trComissao(p){
   if(p.eventType === 'DELETE'){ const id = p.old && p.old.id; if(id) DADOS.comissoes = (DADOS.comissoes || []).filter(k => k.id !== id); }
   else guardarComissaoLocal(p.new);
@@ -99,13 +118,16 @@ function trDocumento(p){
     const id = p.old && p.old.id; if(!id) return;
     DADOS.docsAviso = DADOS.docsAviso.filter(d => d.id !== id);
     if(ficha) ficha.docs = ficha.docs.filter(d => d.id !== id);
+    if(fichaImo) fichaImo.docs = fichaImo.docs.filter(d => d.id !== id);
   } else {
     const d = p.new;
     atualizarAvisoDoc(d);
-    if(ficha && ficha.c.id === d.cliente_id){
-      const i = ficha.docs.findIndex(x => x.id === d.id);
-      if(i >= 0) ficha.docs[i] = d; else ficha.docs.push(d);
-      ficha.docs.sort((a, b) => a.ordem - b.ordem);
+    const alvo = (ficha && d.cliente_id && ficha.c.id === d.cliente_id) ? ficha
+               : (fichaImo && d.imovel_id && fichaImo.i.id === d.imovel_id) ? fichaImo : null;
+    if(alvo){
+      const i = alvo.docs.findIndex(x => x.id === d.id);
+      if(i >= 0) alvo.docs[i] = d; else alvo.docs.push(d);
+      alvo.docs.sort((a, b) => a.ordem - b.ordem);
     }
   }
   trAgendar();
@@ -144,10 +166,15 @@ async function trRedesenhar(){
   const { tela } = rotaAtual();
   if(trImoveisMudou){
     trImoveisMudou = false;
-    if(['imoveis','cliente','comissoes'].includes(tela)) await carregarImoveis(true); else DADOS.imoveis = null;
+    await carregarImoveis(true);
   }
   if(tela === 'comissoes') return desenharComissoes();
   if(tela === 'imoveis') return desenharImoveis();
+  if(tela === 'imovel' && fichaImo){
+    if(!imovelPorId(fichaImo.i.id)){ fichaImo = null; avisar('Este imóvel foi excluído em outro aparelho.'); location.hash = '#imoveis'; return; }
+    if(trTelaInteira){ trTelaInteira = false; return mostrarTelaAtual(); }
+    return desenharFichaImovel();
+  }
   if(tela === 'clientes') desenharClientes();
   // Meu dia e Agenda: busca só os compromissos da tela (lista pequena)
   else if(tela === 'meu-dia' || tela === 'agenda') mostrarTelaAtual();

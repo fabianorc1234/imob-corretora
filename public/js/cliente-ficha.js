@@ -38,16 +38,16 @@ function desenharFicha(){
 
   el.innerHTML = `
     <a href="#clientes" class="voltar">← Clientes</a>
-    ${c.arquivado ? '<div class="alerta alerta-ambar" style="margin-bottom:16px"><div><small>NEGÓCIO ARQUIVADO</small>Os arquivos deste cliente foram baixados no ZIP e apagados do sistema. Os dados e o histórico continuam aqui.</div><button type="button" class="btn btn-pequeno" data-acao="desarquivar">Reativar</button></div>' : ''}
+    ${c.arquivado ? '<div class="alerta alerta-ambar" style="margin-bottom:16px"><div><small>NEGÓCIO ARQUIVADO</small>Os dados e o histórico continuam aqui.</div><button type="button" class="btn btn-pequeno" data-acao="desarquivar">Reativar</button></div>' : ''}
     <div class="ficha-cab">
       <div class="ficha-nome">
         <div class="avatar">${esc(iniciais(c.nome))}</div>
         <div><h1>${esc(c.nome)}</h1>
           <div class="tags">
             <span class="tag tag-azul">${vend ? 'Vendedor' : 'Comprador'}</span>
-            <label><span hidden>Etapa</span><select class="select-etapa" id="ficha-etapa" ${c.arquivado ? 'disabled' : ''}>
+            ${vend ? '' : `<label><span hidden>Etapa</span><select class="select-etapa" id="ficha-etapa" ${c.arquivado ? 'disabled' : ''}>
               ${ETAPAS.map(e => `<option value="${e.id}" ${e.id === c.etapa ? 'selected' : ''}>Etapa: ${e.nome}</option>`).join('')}
-            </select></label>
+            </select></label>`}
           </div>
         </div>
       </div>
@@ -69,7 +69,7 @@ function desenharFicha(){
         <h2 style="margin-top:6px">${vend ? 'Imóvel dele' : 'O que procura'}</h2>
         ${procura.length ? `<div class="tags-procura">${procura.map(p => `<span>${esc(p)}</span>`).join('')}</div>` : '<div class="dim pequeno">Nada preenchido. Use "Editar".</div>'}
         <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px">
-          ${['fechado','perdido'].includes(c.etapa) && !c.arquivado ? '<button type="button" class="btn" data-acao="arquivar">Arquivar negócio</button>' : ''}
+          ${!vend && ['fechado','perdido'].includes(c.etapa) && !c.arquivado ? '<button type="button" class="btn" data-acao="arquivar">Arquivar negócio</button>' : ''}
           <button type="button" class="btn btn-perigo-leve btn-pequeno" data-acao="excluir">Excluir cliente</button>
         </div>
       </section>
@@ -79,7 +79,7 @@ function desenharFicha(){
       <section class="cartao" style="flex:1 1 280px">
         <h2>${vend ? 'Imóveis dele' : 'Imóveis de interesse'}</h2>
         ${htmlImoveisDaFicha(c)}
-        ${['proposta','documentacao','fechado'].includes(c.etapa) ? '<button type="button" class="btn btn-pequeno" data-acao="comissao">+ Lançar comissão deste negócio</button>' : ''}
+        ${!vend && ['proposta','documentacao','fechado'].includes(c.etapa) ? '<button type="button" class="btn btn-pequeno" data-acao="comissao">+ Lançar comissão deste negócio</button>' : ''}
 
         <h2 style="margin-top:8px">Próximos compromissos</h2>
         ${comps.length ? comps.map(cp => { const t = TIPOS_COMP[cp.tipo] || TIPOS_COMP.outro; return `
@@ -171,7 +171,7 @@ telaFicha.addEventListener('click', async e => {
       break;
     }
     case 'excluir': {
-      const ok = await confirmar(`Excluir ${c.nome}?`, 'Apaga o cliente, o histórico, a lista de documentos e os arquivos enviados. Não dá para desfazer.', { sim:'Excluir', perigo:true });
+      const ok = await confirmar(`Excluir ${c.nome}?`, 'Apaga o cliente, o histórico e a lista de documentos dele. Se for proprietário, os imóveis dele continuam, só sem o proprietário. Não dá para desfazer.', { sim:'Excluir', perigo:true });
       if(!ok) return;
       const caminhos = ficha.docs.filter(d => d.arquivo_path).map(d => d.arquivo_path);
       if(caminhos.length){

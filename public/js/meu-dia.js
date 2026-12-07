@@ -16,27 +16,29 @@ function desenharMeuDia(){
   const idsAtivos = new Set(DADOS.clientes.map(c => c.id));
   const compsHoje = mdComps.filter(c => mesmoDia(new Date(c.inicio), hoje));
   const compsAmanha = mdComps.filter(c => mesmoDia(new Date(c.inicio), amanha));
-  const pendentes = docsQueContam().filter(d => d.status === 'pendente' && idsAtivos.has(d.cliente_id));
+  const pendentes = docsQueContam().filter(d => d.status === 'pendente' && (d.imovel_id || idsAtivos.has(d.cliente_id)));
   const semContato = ativos.filter(c => semContatoHa(c) >= DIAS_SEM_CONTATO);
-  const negociando = DADOS.clientes.filter(c => ['visitando','proposta','documentacao'].includes(c.etapa));
+  const negociando = DADOS.clientes.filter(c => c.tipo !== 'vendedor' && ['visitando','proposta','documentacao'].includes(c.etapa));
   const h = new Date().getHours();
   const saud = h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!';
   const abertosHoje = compsHoje.filter(c => !c.concluido).length;
 
   // ---- avisos de documentos ----
   const docsAlerta = docsQueContam()
-    .filter(d => idsAtivos.has(d.cliente_id))
-    .map(d => ({ d, s: situacaoDoc(d), c: clientePorId(d.cliente_id) }))
-    .filter(x => x.s.alerta && x.c)
+    .map(d => { const im = d.imovel_id ? imovelPorId(d.imovel_id) : null; const c = d.cliente_id ? clientePorId(d.cliente_id) : null;
+      return { d, s: situacaoDoc(d), nome: im ? im.titulo : (c ? c.nome : ''), link: im ? `#imovel/${im.id}` : (c ? `#cliente/${c.id}` : '') }; })
+    .filter(x => x.s.alerta && x.link)
     .sort((a, b) => a.s.dias - b.s.dias)
     .slice(0, 6);
 
   // ---- comissões que podem ser esquecidas ----
   const hojeISO = dataISO(hoje);
   const comIds = new Set((DADOS.comissoes || []).map(k => k.cliente_id));
-  const fechadosSemCom = DADOS.clientes.filter(c => c.etapa === 'fechado' && !comIds.has(c.id));
+  const comImoIds = new Set((DADOS.comissoes || []).map(k => k.imovel_id).filter(Boolean));
+  const fechadosSemCom = DADOS.clientes.filter(c => c.tipo !== 'vendedor' && c.etapa === 'fechado' && !comIds.has(c.id));
+  const vendidosSemCom = (DADOS.imoveis || []).filter(i => i.status === 'vendido' && !comImoIds.has(i.id) && !(i.comprador_id && comIds.has(i.comprador_id)));
   const comAtrasadas = (DADOS.comissoes || []).filter(k => k.status === 'a_receber' && k.data_prevista && k.data_prevista < hojeISO);
-  const temAtencao = docsAlerta.length || fechadosSemCom.length || comAtrasadas.length;
+  const temAtencao = docsAlerta.length || fechadosSemCom.length || vendidosSemCom.length || comAtrasadas.length;
 
   // ---- lembretes de WhatsApp ----
   const lembretes = [];
@@ -117,9 +119,14 @@ function desenharMeuDia(){
             <div><small>VENDA FECHADA SEM COMISSÃO</small>${esc(c.nome)}</div>
             <button type="button" class="btn btn-pequeno" data-acao="com-lancar" data-id="${c.id}">Lançar</button>
           </div>`).join('')}
+        ${vendidosSemCom.map(i => `
+          <div class="alerta alerta-ambar">
+            <div><small>IMÓVEL VENDIDO SEM COMISSÃO</small><a href="#imovel/${i.id}">${esc(i.titulo)}</a></div>
+            <button type="button" class="btn btn-pequeno" data-acao="com-lancar-imo" data-id="${i.id}">Lançar</button>
+          </div>`).join('')}
         ${docsAlerta.length ? docsAlerta.map(x => `
-          <a class="alerta alerta-${x.s.dias < 0 ? 'vermelho' : 'ambar'}" href="#cliente/${x.c.id}">
-            <div><small>${x.s.dias < 0 ? 'DOCUMENTO VENCIDO' : 'DOCUMENTO VENCENDO'}</small>${esc(x.d.nome)} · ${esc(x.c.nome)}</div>
+          <a class="alerta alerta-${x.s.dias < 0 ? 'vermelho' : 'ambar'}" href="${x.link}">
+            <div><small>${x.s.dias < 0 ? 'DOCUMENTO VENCIDO' : 'DOCUMENTO VENCENDO'}</small>${esc(x.d.nome)} · ${esc(x.nome)}</div>
             <span class="tag ${x.s.cls}">${esc(x.s.txt)}</span>
           </a>`).join('') : (temAtencao ? '' : '<div class="vazio">Tudo em dia. 👍</div>')}
       </section>
@@ -140,9 +147,14 @@ function desenharMeuDia(){
     </section>
 
     <section class="cartao">
-      <div style="display:flex;justify-content:space-between;align-items:center"><h2>Negócios em andamento</h2><a href="#clientes" class="pequeno">Abrir etapas →</a></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2>Negócios em andamento</h2></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><strong class="pequeno">Compradores</strong><a href="#clientes" class="pequeno">Abrir etapas →</a></div>
       <div class="funil-mini">
-        ${ETAPAS.filter(e => e.id !== 'perdido').map(e => `<a href="#clientes"><div class="dim pequeno">${e.nome}</div><div class="n">${DADOS.clientes.filter(c => c.etapa === e.id).length}</div></a>`).join('')}
+        ${ETAPAS.filter(e => e.id !== 'perdido').map(e => `<a href="#clientes"><div class="dim pequeno">${e.nome}</div><div class="n">${DADOS.clientes.filter(c => c.tipo !== 'vendedor' && c.etapa === e.id).length}</div></a>`).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><strong class="pequeno">Imóveis (captações)</strong><a href="#imoveis" class="pequeno">Abrir etapas →</a></div>
+      <div class="funil-mini">
+        ${Object.entries(STATUS_IMOVEL).filter(([id]) => id !== 'suspenso').map(([id, st]) => `<a href="#imoveis"><div class="dim pequeno">${st.nome}</div><div class="n">${(DADOS.imoveis || []).filter(i => i.status === id).length}</div></a>`).join('')}
       </div>
     </section>`;
 
@@ -157,6 +169,7 @@ $('#tela-meu-dia').addEventListener('click', e => {
   if(acao === 'novo-cliente') return abrirFormCliente();
   if(acao === 'com-recebida'){ const k = (DADOS.comissoes || []).find(x => x.id === b.dataset.id); if(k) marcarComissaoRecebida(k); return; }
   if(acao === 'com-lancar') return abrirFormComissao(null, { clienteId: b.dataset.id, fechamento: true });
+  if(acao === 'com-lancar-imo'){ const im = imovelPorId(b.dataset.id); if(im) garantirComissaoPrevista({ imovel: im, comprador: im.comprador_id ? clientePorId(im.comprador_id) : null }).then(k => k && abrirFormComissao(k, { fechamento:true })); return; }
   if(acao === 'novo-comp') return abrirFormCompromisso({ data: new Date() });
   if(acao === 'editar-comp'){ const cp = mdComps.find(x => x.id === b.dataset.id); if(cp) abrirFormCompromisso({ comp: cp }); return; }
   if(acao === 'confirmar'){

@@ -24,45 +24,56 @@ function calcComissao(venda, total, papel){
   return Math.round(venda * total / 100 * pctPapel(papel)) / 100;
 }
 
-// ---------- AUTOMÁTICO ----------
-// Qual imóvel e qual papel dela neste negócio
+// ---------- AUTOMÁTICO (uma comissão por negócio) ----------
+// Desde 05/12/2026 o negócio é do IMÓVEL: cada imóvel vendido tem a própria comissão.
+//  - imóvel dela + comprador dela → captou e vendeu
+//  - imóvel dela + outro corretor → captou
+//  - comprador dela + imóvel de fora → vendeu (comissão ligada só ao cliente)
+function papelDoNegocio(imovel, comprador){ return imovel && comprador ? 'ambos' : (imovel ? 'captou' : 'vendeu'); }
+
+function comissaoDoNegocio({ imovel = null, comprador = null }){
+  const ks = DADOS.comissoes || [];
+  if(imovel) return ks.find(k => k.imovel_id === imovel.id && k.status !== 'recebido') || null;
+  if(comprador) return ks.find(k => k.cliente_id === comprador.id && !k.imovel_id && k.status === 'previsto') || null;
+  return null;
+}
+
+// Para "+ Lançar comissão" feito à mão a partir de um cliente
 function sugerirComissao(c){
   const imos = DADOS.imoveis || [];
-  const pref = l => l.find(i => i.status === 'negociacao') || l.find(i => i.status === 'disponivel') || l[0] || null;
-  let im = null, papel;
+  let im = null;
   if(c.tipo === 'vendedor'){
-    im = pref(imos.filter(i => i.proprietario_id === c.id));
-    papel = 'captou';
-  } else {
-    const ids = (DADOS.interessados || []).filter(x => x.cliente_id === c.id).map(x => x.imovel_id);
-    im = pref(imos.filter(i => ids.includes(i.id)));
-    papel = im ? 'ambos' : 'vendeu'; // imóvel da lista dela = captação dela
+    const dele = imos.filter(i => i.proprietario_id === c.id);
+    im = dele.find(i => ['proposta','documentacao','vendido'].includes(i.status)) || dele.find(i => i.status === 'disponivel') || dele[0] || null;
+    return { imovel_id: im ? im.id : null, papel:'captou', valor_venda: (im && im.valor) || null };
   }
-  return { imovel_id: im ? im.id : null, papel, valor_venda: (im && im.valor) || c.procura_valor_max || null };
+  im = imos.find(i => i.comprador_id === c.id && ['proposta','documentacao','vendido'].includes(i.status)) || null;
+  return { imovel_id: im ? im.id : null, papel: im ? 'ambos' : 'vendeu', valor_venda: (im && im.valor) || c.procura_valor_max || null };
 }
 
-function comissaoDoNegocio(c, imovelId){
-  return (DADOS.comissoes || []).find(k => k.cliente_id === c.id)
-    || (imovelId ? (DADOS.comissoes || []).find(k => k.imovel_id === imovelId && k.status !== 'recebido') : null)
-    || null;
-}
-
-async function garantirComissaoPrevista(c){
-  await carregarImoveis();
-  const s = sugerirComissao(c);
-  const existente = comissaoDoNegocio(c, s.imovel_id);
-  if(existente){
-    // Ela já tinha a comissão de captação deste imóvel e agora trouxe o comprador → captou e vendeu
-    if(existente.papel === 'captou' && c.tipo === 'comprador' && existente.imovel_id && existente.imovel_id === s.imovel_id){
-      const dados = { papel:'ambos', valor_comissao: calcComissao(existente.valor_venda, existente.percentual, 'ambos') || existente.valor_comissao };
-      const { error } = await supa.from('comissoes').update(dados).eq('id', existente.id);
-      if(!error){ Object.assign(existente, dados); avisar(`Comissão atualizada: você captou e vendeu (${fmtDinheiro(dados.valor_comissao)}).`); }
-    }
-    return existente;
-  }
+async function garantirComissaoPrevista({ imovel = null, comprador = null }){
+  if(!imovel && !comprador) return null;
+  const papel = papelDoNegocio(imovel, comprador);
+  const venda = (imovel && imovel.valor) || (comprador && comprador.procura_valor_max) || null;
   const total = cfgCom().total;
-  const dados = { cliente_id: c.id, imovel_id: s.imovel_id, papel: s.papel, valor_venda: s.valor_venda,
-    percentual: total, valor_comissao: calcComissao(s.valor_venda, total, s.papel), status:'previsto', descricao:'', observacao:'' };
+  const k = comissaoDoNegocio({ imovel, comprador });
+  if(k){
+    // Já existe: só acerta o comprador e o papel (ex.: apareceu o comprador dela)
+    const dados = {};
+    const cid = comprador ? comprador.id : null;
+    if(imovel && k.cliente_id !== cid) dados.cliente_id = cid;
+    if(k.papel !== papel){
+      dados.papel = papel;
+      dados.valor_comissao = calcComissao(k.valor_venda || venda, k.percentual || total, papel) || k.valor_comissao;
+    }
+    if(Object.keys(dados).length){
+      const { error } = await supa.from('comissoes').update(dados).eq('id', k.id);
+      if(!error){ Object.assign(k, dados); if(dados.papel) avisar(`Comissão atualizada: ${PAPEIS[papel].toLowerCase()} (${fmtDinheiro(k.valor_comissao) || 'falta o valor'}).`); }
+    }
+    return k;
+  }
+  const dados = { cliente_id: comprador ? comprador.id : null, imovel_id: imovel ? imovel.id : null, papel, valor_venda: venda,
+    percentual: total, valor_comissao: calcComissao(venda, total, papel), status:'previsto', descricao:'', observacao:'' };
   const { data, error } = await supa.from('comissoes').insert(dados).select('*').single();
   if(error){ erroSupa(error, 'lançar a comissão prevista'); return null; }
   guardarComissaoLocal(data);
@@ -70,15 +81,17 @@ async function garantirComissaoPrevista(c){
   return data;
 }
 
-async function aoMudarEtapaComissao(c, antes, nova){
+// etapa: proposta | documentacao | vendido (ou fechado) | qualquer outra = negócio voltou/caiu
+async function aoMudarNegocio({ imovel = null, comprador = null, etapa }){
   try {
-    if(nova === 'proposta' || nova === 'documentacao'){
-      await garantirComissaoPrevista(c);
-    } else if(nova === 'fechado'){
-      const k = await garantirComissaoPrevista(c);
-      abrirFormComissao(k, { clienteId: c.id, fechamento: true });
-    } else if(['novo','visitando','perdido'].includes(nova)){
-      const prev = (DADOS.comissoes || []).filter(k => k.cliente_id === c.id && k.status === 'previsto');
+    if(etapa === 'proposta' || etapa === 'documentacao'){
+      await garantirComissaoPrevista({ imovel, comprador });
+    } else if(etapa === 'vendido' || etapa === 'fechado'){
+      const k = await garantirComissaoPrevista({ imovel, comprador });
+      if(k && k.status === 'previsto') abrirFormComissao(k, { clienteId: comprador ? comprador.id : null, fechamento: true });
+    } else {
+      const prev = (DADOS.comissoes || []).filter(k => k.status === 'previsto' &&
+        (imovel ? k.imovel_id === imovel.id : (comprador && k.cliente_id === comprador.id && !k.imovel_id)));
       if(!prev.length) return;
       const { error } = await supa.from('comissoes').delete().in('id', prev.map(k => k.id));
       if(!error){ DADOS.comissoes = DADOS.comissoes.filter(k => !prev.includes(k)); avisar('Comissão prevista retirada.'); }
@@ -137,11 +150,11 @@ function desenharComissoes(){
     <div class="kpis">
       <div class="kpi"><div class="kpi-rot">Recebido em ${comAno}</div><div class="kpi-num" style="color:var(--verde)">${fmtDinheiro(soma('recebido')) || 'R$ 0'}</div><div class="dim pequeno">${recebidos.length} venda${recebidos.length !== 1 ? 's' : ''}</div></div>
       <div class="kpi"><div class="kpi-rot">A receber</div><div class="kpi-num" style="color:var(--ambar)">${fmtDinheiro(soma('a_receber')) || 'R$ 0'}</div><div class="dim pequeno">vendas fechadas, aguardando pagamento</div></div>
-      <div class="kpi"><div class="kpi-rot">Previsto em negociação</div><div class="kpi-num">${fmtDinheiro(soma('previsto')) || 'R$ 0'}</div><div class="dim pequeno">clientes em proposta e documentação</div></div>
+      <div class="kpi"><div class="kpi-rot">Previsto em negociação</div><div class="kpi-num">${fmtDinheiro(soma('previsto')) || 'R$ 0'}</div><div class="dim pequeno">negócios em proposta e documentação</div></div>
     </div>
     <section class="cartao">
       <h2 style="margin-bottom:6px">Lançamentos</h2>
-      <p class="dim pequeno" style="margin:0 0 12px">Regra: ${String(cfg.total).replace('.', ',')}% da venda · sua parte ${cfg.captou}% se captou, ${cfg.vendeu}% se vendeu, ${cfg.ambos}% se captou e vendeu (muda em "Sua conta"). As comissões são lançadas sozinhas quando o cliente vai para Proposta.</p>
+      <p class="dim pequeno" style="margin:0 0 12px">Regra: ${String(cfg.total).replace('.', ',')}% da venda · sua parte ${cfg.captou}% se captou, ${cfg.vendeu}% se vendeu, ${cfg.ambos}% se captou e vendeu (muda em "Sua conta"). As comissões são lançadas sozinhas quando um imóvel ou um comprador vai para Proposta — uma por imóvel vendido.</p>
       ${lista.length ? `<div class="tabela-box"><table class="tabela">
         <thead><tr><th>Imóvel / descrição</th><th>Cliente</th><th>Papel</th><th class="num">Venda</th><th class="num">Comissão</th><th>Situação</th><th>Data</th><th></th></tr></thead>
         <tbody>${lista.map(k => {
@@ -216,8 +229,8 @@ async function abrirFormComissao(k, { clienteId = null, fechamento = false } = {
   $('#com-data-rec').value = k && k.data_recebida ? k.data_recebida : '';
   $('#com-obs').value = (k && k.observacao) || '';
   $('#btn-excluir-comissao').hidden = !k;
-  const im = imoId ? imovelPorId(imoId) : null;
-  $('#com-vendido-box').hidden = !(fechamento && im && im.status !== 'vendido');
+  // A etapa do imóvel agora muda pela tela do imóvel (que já marca Vendido)
+  $('#com-vendido-box').hidden = true;
   $('#com-vendido').checked = true;
   ajustarStatusCom();
   abrirModal('modal-comissao');

@@ -127,6 +127,7 @@ function fecharModal(id){
   delete _estadoInicialForm[m.id];
   if(!pilhaModais.length) $('#fundo-modal').hidden = true;
   if(m.id === 'modal-confirmar' && _confirmarResolver){ _confirmarResolver(false); _confirmarResolver = null; }
+  if(m.id === 'modal-escolher' && typeof _escolherResolver !== 'undefined' && _escolherResolver){ const r = _escolherResolver; _escolherResolver = null; r(null); }
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-fechar]');

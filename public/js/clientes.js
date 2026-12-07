@@ -17,6 +17,7 @@ function cardCliente(c, arrastavel){
   const dias = semContatoHa(c);
   const pend = docsPendentesDoCliente(c.id).length;
   const ativo = ETAPAS_ATIVAS.includes(c.etapa);
+  const nImo = c.tipo === 'vendedor' ? (DADOS.imoveis || []).filter(i => i.proprietario_id === c.id) : [];
   return `<a class="card-cli" href="#cliente/${c.id}" data-id="${c.id}" ${arrastavel ? 'draggable="true"' : ''}>
     <div class="nome">${esc(c.nome)}</div>
     <div class="res">${esc(resumoCliente(c))}</div>
@@ -24,6 +25,7 @@ function cardCliente(c, arrastavel){
       ${c.origem ? `<span class="tag tag-azul">${esc(c.origem)}</span>` : ''}
       ${ativo ? `<span class="tag ${dias >= DIAS_SEM_CONTATO ? 'tag-vermelho' : ''}">${dias >= DIAS_SEM_CONTATO ? dias + ' dias sem contato' : 'contato ' + quandoFoi(c.ultimo_contato)}</span>` : ''}
       ${pend ? `<span class="tag tag-ambar">${pend} doc${pend > 1 ? 's' : ''} pendente${pend > 1 ? 's' : ''}</span>` : ''}
+      ${c.tipo === 'vendedor' ? `<span class="tag tag-verde">${nImo.length} imóve${nImo.length !== 1 ? 'is' : 'l'}${nImo.some(i => ['proposta','documentacao'].includes(i.status)) ? ' · em negociação' : ''}</span>` : ''}
       ${c.etapa === 'perdido' && c.motivo_perda ? `<span class="tag">${esc(c.motivo_perda)}</span>` : ''}
     </div>
   </a>`;
@@ -36,7 +38,7 @@ function passaFiltro(c){
     const soNum = b.replace(/\D/g, '');
     if(!alvo.includes(b) && !(soNum.length >= 4 && String(c.telefone).replace(/\D/g, '').includes(soNum))) return false;
   }
-  if(filtroCli.chip === 'comprador' || filtroCli.chip === 'vendedor') return c.tipo === filtroCli.chip;
+  if(filtroCli.chip === 'vendedor') return c.tipo === 'vendedor';
   if(filtroCli.chip === 'semcontato') return ETAPAS_ATIVAS.includes(c.etapa) && semContatoHa(c) >= DIAS_SEM_CONTATO;
   return true;
 }
@@ -55,21 +57,24 @@ function desenharClientes(){
   const el = $('#tela-clientes');
   const buscaAntes = $('#cli-busca');
   const tinhaFoco = buscaAntes && document.activeElement === buscaAntes;
-  const chips = [['todos','Todos'],['comprador','Compradores'],['vendedor','Vendedores'],['semcontato',`Sem contato +${DIAS_SEM_CONTATO} dias`],['perdidos','Perdidos'],['arquivados','Arquivados']];
+  const chips = [['todos','Compradores'],['vendedor','Proprietários'],['semcontato',`Sem contato +${DIAS_SEM_CONTATO} dias`],['perdidos','Perdidos'],['arquivados','Arquivados']];
   const computador = window.matchMedia('(min-width: 761px)').matches;
   let corpo;
 
-  if(filtroCli.chip === 'perdidos' || filtroCli.chip === 'arquivados'){
-    const base = filtroCli.chip === 'perdidos' ? DADOS.clientes.filter(c => c.etapa === 'perdido') : (arquivadosCache || []);
+  if(filtroCli.chip === 'perdidos' || filtroCli.chip === 'arquivados' || filtroCli.chip === 'vendedor'){
+    const base = filtroCli.chip === 'perdidos' ? DADOS.clientes.filter(c => c.etapa === 'perdido')
+      : filtroCli.chip === 'vendedor' ? DADOS.clientes.filter(c => c.tipo === 'vendedor').sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+      : (arquivadosCache || []);
     const lista = base.filter(passaFiltro);
     corpo = `<div class="lista-simples" style="max-width:640px">
-      ${filtroCli.chip === 'arquivados' ? '<p class="dim pequeno" style="margin:0">Negócios arquivados: os dados e o histórico ficam guardados; os arquivos foram baixados no ZIP.</p>' : ''}
+      ${filtroCli.chip === 'arquivados' ? '<p class="dim pequeno" style="margin:0">Negócios arquivados: os dados e o histórico ficam guardados.</p>' : ''}
+      ${filtroCli.chip === 'vendedor' ? '<p class="dim pequeno" style="margin:0">Proprietários não têm etapa: quem anda no funil é cada imóvel deles (tela Imóveis).</p>' : ''}
       ${lista.length ? lista.map(c => cardCliente(c, false)).join('') : '<div class="vazio">Nenhum cliente aqui.</div>'}</div>`;
   } else {
     const colunas = ETAPAS.filter(e => e.id !== 'perdido');
     corpo = `<div class="quadro"><div class="quadro-colunas">
       ${colunas.map(e => {
-        const lista = DADOS.clientes.filter(c => c.etapa === e.id && passaFiltro(c))
+        const lista = DADOS.clientes.filter(c => c.tipo !== 'vendedor' && c.etapa === e.id && passaFiltro(c))
           .sort((a, b) => new Date(b.etapa_desde) - new Date(a.etapa_desde));
         return `<section class="coluna ${e.id === 'fechado' ? 'fechado' : ''}" data-etapa="${e.id}">
           <h2>${e.nome} <span>${lista.length}</span></h2>
@@ -143,8 +148,13 @@ telaCli.addEventListener('drop', async e => {
   desenharClientes();
 });
 
-async function mudarEtapa(c, nova, motivo){
+// deImovel: a mudança veio do imóvel (ele já cuidou do imóvel e da comissão)
+async function mudarEtapa(c, nova, motivo, { deImovel = false } = {}){
   const antes = c.etapa;
+  if(antes === nova) return true;
+  // Entrando em negociação: pergunta o imóvel ANTES de salvar (fechar a janela = não muda nada)
+  const escolha = deImovel ? undefined : await prepararNegocioDoComprador(c, nova);
+  if(escolha === null) return false;
   const dados = { etapa: nova };
   if(nova === 'perdido') dados.motivo_perda = motivo || '';
   const { error } = await supa.from('clientes').update(dados).eq('id', c.id);
@@ -153,7 +163,7 @@ async function mudarEtapa(c, nova, motivo){
   guardarClienteLocal(c);
   await supa.from('anotacoes').insert({ cliente_id: c.id, tipo:'etapa', texto:`Etapa: ${nomeEtapa(antes)} → ${nomeEtapa(nova)}${motivo ? ' (' + motivo + ')' : ''}` });
   avisar(`${primeiroNome(c.nome)} foi para "${nomeEtapa(nova)}".`);
-  aoMudarEtapaComissao(c, antes, nova);
+  if(!deImovel && c.tipo !== 'vendedor') await sincronizarNegocioDoComprador(c, nova, escolha);
   await garantirChecklist(c);
   return true;
 }
@@ -165,6 +175,7 @@ $('#cli-etapa').innerHTML = ETAPAS.map(e => `<option value="${e.id}">${e.nome}</
 
 function ajustarRotulosTipo(){
   const vend = $('#cli-tipo').value === 'vendedor';
+  $('#cli-etapa').closest('label').hidden = vend; // proprietário não tem etapa (o imóvel tem)
   $('#cli-procura-titulo').textContent = vend ? 'Imóvel dele (que está à venda)' : 'O que procura';
   $('#cli-valor-rotulo').firstChild.textContent = vend ? 'Valor pedido (R$)' : 'Valor até (R$)';
 }
@@ -202,7 +213,6 @@ $('#btn-salvar-cliente').addEventListener('click', () => comTrava($('#btn-salvar
     cpf: $('#cli-cpf').value.trim(),
     tipo: $('#cli-tipo').value,
     origem: $('#cli-origem').value,
-    etapa: $('#cli-etapa').value,
     procura_tipo: $('#cli-procura-tipo').value,
     procura_bairros: $('#cli-bairros').value.trim(),
     procura_valor_max: lerNumero($('#cli-valor').value),
@@ -211,29 +221,28 @@ $('#btn-salvar-cliente').addEventListener('click', () => comTrava($('#btn-salvar
     pagamento: $('#cli-pagamento').value,
     observacoes: $('#cli-obs').value.trim()
   };
+  const etapaEscolhida = dados.tipo === 'vendedor' ? null : $('#cli-etapa').value;
   if(cliEditando){
-    const etapaAntes = cliEditando.etapa;
     const { data, error } = await supa.from('clientes').update(dados).eq('id', cliEditando.id).select(COLS_CLIENTE).single();
     if(error) return erroSupa(error, 'salvar o cliente');
     Object.assign(cliEditando, data);
     guardarClienteLocal(data);
-    if(etapaAntes !== data.etapa){
-      await supa.from('anotacoes').insert({ cliente_id: data.id, tipo:'etapa', texto:`Etapa: ${nomeEtapa(etapaAntes)} → ${nomeEtapa(data.etapa)}` });
-      aoMudarEtapaComissao(clientePorId(data.id) || data, etapaAntes, data.etapa);
-      await garantirChecklist(data);
-    }
     fecharModal('modal-cliente');
+    // Mudou a etapa pela janela → mesmo caminho da ficha (imóvel, documentos, comissão)
+    const cc = clientePorId(data.id) || cliEditando;
+    if(etapaEscolhida && etapaEscolhida !== cc.etapa) await mudarEtapa(cc, etapaEscolhida);
     avisar('Cliente salvo.');
     mostrarTelaAtual();
     if(data.tipo === 'vendedor' && await carregarImoveis() && vendedorSemImovel(data))
       abrirFormImovel(null, { proprietarioId: data.id, sugestao: sugestaoDoCliente(data), aviso: true });
   } else {
-    const { data, error } = await supa.from('clientes').insert(dados).select(COLS_CLIENTE).single();
+    const { data, error } = await supa.from('clientes').insert({ ...dados, etapa:'novo' }).select(COLS_CLIENTE).single();
     if(error) return erroSupa(error, 'cadastrar o cliente');
     guardarClienteLocal(data);
     fecharModal('modal-cliente');
     avisar('Cliente cadastrado.');
-    if(['proposta','documentacao','fechado'].includes(data.etapa)){ aoMudarEtapaComissao(data, 'novo', data.etapa); await garantirChecklist(data); }
+    // Já cadastrou em outra etapa → mesmo caminho da ficha (pergunta o imóvel se for Proposta)
+    if(etapaEscolhida && etapaEscolhida !== 'novo') await mudarEtapa(clientePorId(data.id) || data, etapaEscolhida);
     // Vendedor: já abre o cadastro do imóvel dele, com o que foi digitado aqui
     if(data.tipo === 'vendedor') abrirCaptacaoDepois = { clienteId: data.id, sugestao: sugestaoDoCliente(data) };
     location.hash = '#cliente/' + data.id;

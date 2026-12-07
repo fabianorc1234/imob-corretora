@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<link rel="stylesheet" href="css/base.css?v=20261205b">
+<link rel="stylesheet" href="css/base.css?v=20261205f">
 <link rel="stylesheet" href="css/telas.css?v=20261205f">
 </head>
 <body>
@@ -58,6 +58,7 @@
     <section id="tela-cliente" class="tela" hidden></section>
     <section id="tela-agenda" class="tela" hidden></section>
     <section id="tela-imoveis" class="tela" hidden></section>
+    <section id="tela-imovel" class="tela" hidden></section>
     <section id="tela-comissoes" class="tela" hidden></section>
   </main>
 
@@ -235,8 +236,8 @@
       <label class="campo">Tipo
         <select id="imo-tipo"><option value="">—</option><option>Apartamento</option><option>Casa</option><option>Casa de condomínio</option><option>Cobertura</option><option>Terreno</option><option>Comercial</option><option>Outro</option></select>
       </label>
-      <label class="campo">Situação
-        <select id="imo-status"><option value="disponivel">Disponível</option><option value="negociacao">Em negociação</option><option value="vendido">Vendido</option><option value="suspenso">Suspenso</option></select>
+      <label class="campo">Etapa
+        <select id="imo-status"><option value="disponivel">Disponível</option><option value="proposta">Proposta</option><option value="documentacao">Documentação</option><option value="vendido">Vendido</option><option value="suspenso">Suspenso</option></select>
       </label>
       <label class="campo">Bairro<input type="text" id="imo-bairro" maxlength="80"></label>
       <label class="campo">Valor (R$)<input type="text" id="imo-valor" inputmode="decimal" placeholder="820.000"></label>
@@ -313,6 +314,19 @@
 </div>
 
 <!-- Confirmação -->
+<!-- Escolha um (imóvel do comprador / comprador do imóvel) -->
+<div class="modal modal-pequeno" id="modal-escolher" hidden role="dialog" aria-labelledby="esc-titulo">
+  <div class="modal-cab"><h2 id="esc-titulo"></h2><button type="button" class="btn-fechar" data-fechar aria-label="Fechar">×</button></div>
+  <div class="modal-corpo">
+    <p class="dim" id="esc-texto" style="margin:0"></p>
+    <label class="campo"><span hidden>Escolha</span><select id="esc-lista"></select></label>
+  </div>
+  <div class="modal-rodape">
+    <button type="button" class="btn btn-fantasma" data-fechar>Cancelar</button>
+    <button type="button" class="btn btn-primario" id="esc-sim">Confirmar</button>
+  </div>
+</div>
+
 <div class="modal modal-pequeno modal-confirmar" id="modal-confirmar" hidden role="alertdialog" aria-labelledby="conf-titulo">
   <div class="modal-corpo">
     <h2 id="conf-titulo"></h2>
@@ -328,24 +342,26 @@
 <div id="avisos" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-<script src="js/config.js?v=20261205a"></script>
-<script src="js/base.js?v=20261205c"></script>
-<script src="js/dados.js?v=20261205e"></script>
-<script src="js/whatsapp.js?v=20261205a"></script>
-<script src="js/login.js?v=20261205c"></script>
-<script src="js/inatividade.js?v=20261205a"></script>
-<script src="js/conta.js?v=20261205c"></script>
-<script src="js/meu-dia.js?v=20261205e"></script>
-<script src="js/clientes.js?v=20261205d"></script>
-<script src="js/cliente-ficha.js?v=20261205d"></script>
-<script src="js/documentos.js?v=20261205e"></script>
-<script src="js/visualizador.js?v=20261205a"></script>
-<script src="js/arquivar.js?v=20261205a"></script>
-<script src="js/agenda.js?v=20261205a"></script>
-<script src="js/imoveis.js?v=20261205a"></script>
-<script src="js/comissoes.js?v=20261205a"></script>
-<script src="js/tempo-real.js?v=20261205b"></script>
-<script src="js/app.js?v=20261205a"></script>
-<script src="js/main.js?v=20261205c"></script>
+<script src="js/config.js?v=20261205f"></script>
+<script src="js/base.js?v=20261205f"></script>
+<script src="js/dados.js?v=20261205f"></script>
+<script src="js/whatsapp.js?v=20261205f"></script>
+<script src="js/login.js?v=20261205f"></script>
+<script src="js/inatividade.js?v=20261205f"></script>
+<script src="js/conta.js?v=20261205f"></script>
+<script src="js/meu-dia.js?v=20261205f"></script>
+<script src="js/clientes.js?v=20261205f"></script>
+<script src="js/cliente-ficha.js?v=20261205f"></script>
+<script src="js/documentos.js?v=20261205f"></script>
+<script src="js/visualizador.js?v=20261205f"></script>
+<script src="js/arquivar.js?v=20261205f"></script>
+<script src="js/agenda.js?v=20261205f"></script>
+<script src="js/imoveis.js?v=20261205f"></script>
+<script src="js/comissoes.js?v=20261205f"></script>
+<script src="js/negocios.js?v=20261205f"></script>
+<script src="js/imovel-ficha.js?v=20261205f"></script>
+<script src="js/tempo-real.js?v=20261205f"></script>
+<script src="js/app.js?v=20261205f"></script>
+<script src="js/main.js?v=20261205f"></script>
 </body>
 </html>
