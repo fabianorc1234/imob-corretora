@@ -118,10 +118,11 @@ telaFichaImo.addEventListener('click', async e => {
       if(error) return erroSupa(error, 'trocar o comprador');
       Object.assign(i, data);
       const novo = novoId ? clientePorId(novoId) : null;
-      // O novo comprador vai para a mesma etapa do imóvel
-      if(novo){ const alvo = ETAPA_IMO_PARA_CLI[i.status]; if(alvo && novo.etapa !== alvo) await mudarEtapa(novo, alvo, null, { deImovel:true }); }
-      if(antes && ['proposta','documentacao'].includes(antes.etapa))
-        avisar(`${primeiroNome(antes.nome)} continua em "${nomeEtapa(antes.etapa)}". Mude a etapa dele se o negócio caiu.`);
+      if(antes) await registrarDesistencia(antes, i);
+      if(novo) await supa.from('anotacoes').insert({ cliente_id: novo.id, tipo:'etapa', texto:`Proposta no imóvel "${nomeImovelLongo(i)}"` });
+      // Etapa de cada comprador = a do imóvel mais adiantado dele em andamento
+      if(novo){ await acertarEtapaDoComprador(novo); await garantirChecklist(novo); }
+      if(antes) await acertarEtapaDoComprador(antes);
       await garantirComissaoPrevista({ imovel: i, comprador: novo });
       desenharFichaImovel();
       break;

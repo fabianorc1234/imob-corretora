@@ -18,6 +18,8 @@ function cardCliente(c, arrastavel){
   const pend = docsPendentesDoCliente(c.id).length;
   const ativo = ETAPAS_ATIVAS.includes(c.etapa);
   const nImo = c.tipo === 'vendedor' ? (DADOS.imoveis || []).filter(i => i.proprietario_id === c.id) : [];
+  const nNeg = c.tipo !== 'vendedor' ? imoveisAbertos(c).length : 0;
+  const nComp = c.tipo !== 'vendedor' && nNeg ? imoveisComprados(c).length : 0;
   return `<a class="card-cli" href="#cliente/${c.id}" data-id="${c.id}" ${arrastavel ? 'draggable="true"' : ''}>
     <div class="nome">${esc(c.nome)}</div>
     <div class="res">${esc(resumoCliente(c))}</div>
@@ -25,6 +27,8 @@ function cardCliente(c, arrastavel){
       ${c.origem ? `<span class="tag tag-azul">${esc(c.origem)}</span>` : ''}
       ${ativo ? `<span class="tag ${dias >= DIAS_SEM_CONTATO ? 'tag-vermelho' : ''}">${dias >= DIAS_SEM_CONTATO ? dias + ' dias sem contato' : 'contato ' + quandoFoi(c.ultimo_contato)}</span>` : ''}
       ${pend ? `<span class="tag tag-ambar">${pend} doc${pend > 1 ? 's' : ''} pendente${pend > 1 ? 's' : ''}</span>` : ''}
+      ${c.tipo !== 'vendedor' && nNeg > 1 ? `<span class="tag tag-ambar">${nNeg} imóveis em negociação</span>` : ''}
+      ${c.tipo !== 'vendedor' && nComp && c.etapa !== 'fechado' ? `<span class="tag tag-verde">${nComp} comprado${nComp > 1 ? 's' : ''}</span>` : ''}
       ${c.tipo === 'vendedor' ? `<span class="tag tag-verde">${nImo.length} imóve${nImo.length !== 1 ? 'is' : 'l'}${nImo.some(i => ['proposta','documentacao'].includes(i.status)) ? ' · em negociação' : ''}</span>` : ''}
       ${c.etapa === 'perdido' && c.motivo_perda ? `<span class="tag">${esc(c.motivo_perda)}</span>` : ''}
     </div>
@@ -148,13 +152,17 @@ telaCli.addEventListener('drop', async e => {
   desenharClientes();
 });
 
-// deImovel: a mudança veio do imóvel (ele já cuidou do imóvel e da comissão)
+// deImovel: a mudança veio do imóvel (ele já cuidou do imóvel e da comissão; só grava a etapa)
 async function mudarEtapa(c, nova, motivo, { deImovel = false } = {}){
+  if(c.etapa === nova) return true;
+  const ok = (!deImovel && c.tipo !== 'vendedor') ? await mudarEtapaComprador(c, nova, motivo) : await salvarEtapaCliente(c, nova, motivo);
+  if(ok) await garantirChecklist(c);
+  return ok;
+}
+// Só grava a etapa do cliente (+ histórico). Imóveis e comissão ficam com negocios.js
+async function salvarEtapaCliente(c, nova, motivo){
   const antes = c.etapa;
   if(antes === nova) return true;
-  // Entrando em negociação: pergunta o imóvel ANTES de salvar (fechar a janela = não muda nada)
-  const escolha = deImovel ? undefined : await prepararNegocioDoComprador(c, nova);
-  if(escolha === null) return false;
   const dados = { etapa: nova };
   if(nova === 'perdido') dados.motivo_perda = motivo || '';
   const { error } = await supa.from('clientes').update(dados).eq('id', c.id);
@@ -163,8 +171,6 @@ async function mudarEtapa(c, nova, motivo, { deImovel = false } = {}){
   guardarClienteLocal(c);
   await supa.from('anotacoes').insert({ cliente_id: c.id, tipo:'etapa', texto:`Etapa: ${nomeEtapa(antes)} → ${nomeEtapa(nova)}${motivo ? ' (' + motivo + ')' : ''}` });
   avisar(`${primeiroNome(c.nome)} foi para "${nomeEtapa(nova)}".`);
-  if(!deImovel && c.tipo !== 'vendedor') await sincronizarNegocioDoComprador(c, nova, escolha);
-  await garantirChecklist(c);
   return true;
 }
 

@@ -36,7 +36,9 @@ function desenharMeuDia(){
   const comIds = new Set((DADOS.comissoes || []).map(k => k.cliente_id));
   const comImoIds = new Set((DADOS.comissoes || []).map(k => k.imovel_id).filter(Boolean));
   const fechadosSemCom = DADOS.clientes.filter(c => c.tipo !== 'vendedor' && c.etapa === 'fechado' && !comIds.has(c.id));
-  const vendidosSemCom = (DADOS.imoveis || []).filter(i => i.status === 'vendido' && !comImoIds.has(i.id) && !(i.comprador_id && comIds.has(i.comprador_id)));
+  // (comprador pode ter comprado mais de um: só conta comissão dele lançada sem imóvel)
+  const comSemImoIds = new Set((DADOS.comissoes || []).filter(k => !k.imovel_id).map(k => k.cliente_id));
+  const vendidosSemCom = (DADOS.imoveis || []).filter(i => i.status === 'vendido' && !comImoIds.has(i.id) && !(i.comprador_id && comSemImoIds.has(i.comprador_id)));
   const comAtrasadas = (DADOS.comissoes || []).filter(k => k.status === 'a_receber' && k.data_prevista && k.data_prevista < hojeISO);
   const temAtencao = docsAlerta.length || fechadosSemCom.length || vendidosSemCom.length || comAtrasadas.length;
 

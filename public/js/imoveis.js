@@ -16,13 +16,19 @@ const ETAPAS_IMO_NEGOCIO = ['proposta','documentacao','vendido'];
 const COLS_IMOVEL = 'id,titulo,tipo,bairro,endereco,valor,quartos,vagas,area,codigo,link_anuncio,status,proprietario_id,comprador_id,etapa_desde,foto_path,observacoes,criado_em';
 
 // Carrega imóveis + interessados uma vez (lista pequena) e guarda
+// imoVersao: sobe a cada mudança de imóvel feita neste aparelho. Se mudar enquanto a
+// lista está sendo buscada, a cópia que chegou é de antes da mudança e é descartada.
+let imoVersao = 0;
+function imoveisMudouAqui(){ imoVersao++; }
 async function carregarImoveis(forcar = false){
   if(DADOS.imoveis && !forcar) return true;
+  const v = imoVersao;
   const [ri, rn] = await Promise.all([
     supa.from('imoveis').select(COLS_IMOVEL).order('criado_em', { ascending:false }),
     supa.from('imovel_interessados').select('id,imovel_id,cliente_id')
   ]);
   if(ri.error || rn.error){ erroSupa(ri.error || rn.error, 'carregar os imóveis'); return false; }
+  if(DADOS.imoveis && v !== imoVersao) return true;   // cópia velha: fica com a lista atual
   DADOS.imoveis = ri.data || [];
   DADOS.interessados = rn.data || [];
   return true;
@@ -317,23 +323,31 @@ function htmlImoveisDaFicha(c){
     return (dele.length ? dele.map(i => miniImovel(i)).join('') : '<div class="dim pequeno">Nenhum imóvel cadastrado para ele.</div>') +
       (c.arquivado ? '' : '<button type="button" class="btn btn-pequeno" data-acao="captar">+ Cadastrar imóvel dele</button>');
   }
-  const negocio = DADOS.imoveis.find(i => i.comprador_id === c.id && ETAPAS_IMO_NEGOCIO.includes(i.status));
+  const abertos = imoveisAbertos(c), comprados = imoveisComprados(c);
+  const emNegocio = new Set([...abertos, ...comprados].map(i => i.id));
   const ligs = DADOS.interessados.filter(x => x.cliente_id === c.id).map(x => ({ x, i: imovelPorId(x.imovel_id) }))
-    .filter(y => y.i && (!negocio || y.i.id !== negocio.id));
-  const ja = new Set(ligs.map(y => y.i.id)); if(negocio) ja.add(negocio.id);
+    .filter(y => y.i && !emNegocio.has(y.i.id));
+  const ja = new Set(ligs.map(y => y.i.id)); emNegocio.forEach(id => ja.add(id));
   const opc = DADOS.imoveis.filter(i => !ja.has(i.id) && i.status === 'disponivel');
-  return (negocio ? `<div class="dim pequeno" style="font-weight:600">NEGOCIANDO</div>${miniImovel(negocio)}<div class="dim pequeno" style="font-weight:600;margin-top:4px">OUTROS DE INTERESSE</div>` : '') +
+  const titulo = t => `<div class="dim pequeno" style="font-weight:600;margin-top:4px">${t}</div>`;
+  const temDisponivel = DADOS.imoveis.some(i => i.status === 'disponivel');
+  return (abertos.length ? titulo(`NEGOCIANDO${abertos.length > 1 ? ' (' + abertos.length + ')' : ''}`) + abertos.map(i => miniImovel(i, null, c.arquivado ? '' : 'desistiu')).join('') : '') +
+    (!c.arquivado && temDisponivel && (abertos.length || comprados.length || ['proposta','documentacao','fechado'].includes(c.etapa))
+      ? '<button type="button" class="btn btn-pequeno" data-acao="nova-proposta">+ Proposta em outro imóvel</button>' : '') +
+    (comprados.length ? titulo('COMPROU') + comprados.map(i => miniImovel(i)).join('') : '') +
+    ((abertos.length || comprados.length) ? titulo('OUTROS DE INTERESSE') : '') +
     (ligs.length ? ligs.map(({ x, i }) => miniImovel(i, x.id)).join('') : '<div class="dim pequeno">Nenhum imóvel ligado.</div>') +
     (opc.length && !c.arquivado ? `<div style="display:flex;gap:8px"><label style="flex:1"><span hidden>Imóvel</span><select id="ficha-imovel-add" class="select-etapa" style="width:100%;border-radius:10px">
       <option value="">Ligar a um imóvel…</option>${opc.map(i => `<option value="${i.id}">${esc(i.titulo)}${i.bairro ? ' · ' + esc(i.bairro) : ''}</option>`).join('')}</select></label>
       <button type="button" class="btn btn-pequeno" data-acao="ligar-imovel">Ligar</button></div>` : '');
 }
-function miniImovel(i, ligacaoId){
+function miniImovel(i, ligacaoId, extra){
   const st = STATUS_IMOVEL[i.status] || STATUS_IMOVEL.disponivel;
   return `<div class="mini-imovel">
     ${i.foto_path ? `<img src="${esc(fotoUrl(i.foto_path))}" alt="" loading="lazy">` : '<div class="mini-sem-foto"></div>'}
     <div class="info"><a href="#imovel/${i.id}">${esc(i.titulo)}</a><div class="dim pequeno">${esc([i.bairro, i.valor ? fmtDinheiro(i.valor) : ''].filter(Boolean).join(' · '))} <span class="tag ${st.tag}">${st.nome}</span></div>
       ${i.link_anuncio ? `<a class="pequeno" href="${esc(i.link_anuncio)}" target="_blank" rel="noopener">Ver anúncio ↗</a>` : ''}</div>
+    ${extra === 'desistiu' ? `<button type="button" class="btn btn-pequeno btn-perigo-leve" data-acao="desistiu-imovel" data-id="${i.id}">Desistiu</button>` : ''}
     ${ligacaoId ? `<button type="button" class="btn-fechar" style="width:36px;height:36px;font-size:20px" data-acao="desligar-imovel" data-id="${ligacaoId}" aria-label="Tirar ligação">×</button>` : ''}
   </div>`;
 }

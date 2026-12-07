@@ -77,7 +77,7 @@ function desenharFicha(){
       <section class="cartao" style="flex:2 1 380px" id="ficha-docs"></section>
 
       <section class="cartao" style="flex:1 1 280px">
-        <h2>${vend ? 'Imóveis dele' : 'Imóveis de interesse'}</h2>
+        <h2>${vend ? 'Imóveis dele' : 'Imóveis'}</h2>
         ${htmlImoveisDaFicha(c)}
         ${!vend && ['proposta','documentacao','fechado'].includes(c.etapa) ? '<button type="button" class="btn btn-pequeno" data-acao="comissao">+ Lançar comissão deste negócio</button>' : ''}
 
@@ -109,7 +109,8 @@ const telaFicha = $('#tela-cliente');
 telaFicha.addEventListener('change', async e => {
   if(e.target.id !== 'ficha-etapa') return;
   const nova = e.target.value, c = ficha.c;
-  if(nova === 'perdido' && !(await confirmar('Marcar como perdido?', 'O cliente sai das colunas e fica no filtro "Perdidos". Dá para voltar depois.'))){
+  // (com imóvel em negociação, a pergunta sobre os imóveis já faz as vezes desta)
+  if(nova === 'perdido' && !imoveisAbertos(c).length && !(await confirmar('Marcar como perdido?', 'O cliente sai das colunas e fica no filtro "Perdidos". Dá para voltar depois.'))){
     e.target.value = c.etapa; return;
   }
   if(await mudarEtapa(c, nova)) telaCliente(c.id);
@@ -154,6 +155,14 @@ telaFicha.addEventListener('click', async e => {
       await comTrava(b, () => ligarInteresse(iid, c.id));
       break;
     }
+    case 'desistiu-imovel': {
+      const im = imovelPorId(b.dataset.id);
+      if(im && await desistirDoImovel(c, im)) telaCliente(c.id);
+      break;
+    }
+    case 'nova-proposta':
+      if(await novaPropostaDoComprador(c)) telaCliente(c.id);
+      break;
     case 'desligar-imovel':
       await desligarInteresse(b.dataset.id);
       break;
