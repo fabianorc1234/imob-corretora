@@ -57,6 +57,19 @@ async function telaClientes(param){
   desenharClientes();
 }
 
+// Topo da tela: "3 compradores · 2 proprietários · 1 perdido" (só o que existir)
+function contagemClientes(){
+  const cs = DADOS.clientes;
+  const nV = cs.filter(c => c.tipo === 'vendedor').length;
+  const nP = cs.filter(c => c.tipo !== 'vendedor' && c.etapa === 'perdido').length;
+  const nC = cs.length - nV - nP;
+  const partes = [];
+  if(nC) partes.push(`${nC} comprador${nC !== 1 ? 'es' : ''}`);
+  if(nV) partes.push(`${nV} proprietário${nV !== 1 ? 's' : ''}`);
+  if(nP) partes.push(`${nP} perdido${nP !== 1 ? 's' : ''}`);
+  return partes.join(' · ') || 'Nenhum cliente ainda';
+}
+
 function desenharClientes(){
   const el = $('#tela-clientes');
   const buscaAntes = $('#cli-busca');
@@ -92,7 +105,7 @@ function desenharClientes(){
 
   el.innerHTML = `
     <div class="cab-tela">
-      <div><h1>Clientes</h1><div class="dim">${DADOS.clientes.length} cliente${DADOS.clientes.length !== 1 ? 's' : ''} ativo${DADOS.clientes.length !== 1 ? 's' : ''}</div></div>
+      <div><h1>Clientes</h1><div class="dim">${contagemClientes()}</div></div>
       <div class="acoes"><button type="button" class="btn btn-primario" data-acao="novo-cliente">+ Novo cliente</button></div>
     </div>
     <div class="filtros">
