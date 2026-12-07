@@ -160,6 +160,11 @@ telaFicha.addEventListener('click', async e => {
       if(im && await desistirDoImovel(c, im)) telaCliente(c.id);
       break;
     }
+    case 'cancelar-compra': {
+      const im = imovelPorId(b.dataset.id);
+      if(im && await cancelarCompra(c, im)) telaCliente(c.id);
+      break;
+    }
     case 'nova-proposta':
       if(await novaPropostaDoComprador(c)) telaCliente(c.id);
       break;

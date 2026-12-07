@@ -98,12 +98,13 @@ async function mudarEtapaImovel(im, nova, { comprador, deComprador = false } = {
   }
 
   // Comprador que saiu deste imóvel: fica registrado no histórico dele
-  if(compradorAntes && compradorAntes.id !== compradorId) await registrarDesistencia(compradorAntes, im);
+  if(compradorAntes && compradorAntes.id !== compradorId) await registrarDesistencia(compradorAntes, im, antes === 'vendido');
   // Comprador novo neste imóvel: fica registrado também
   if(comp && (!compradorAntes || compradorAntes.id !== comp.id))
     await supa.from('anotacoes').insert({ cliente_id: comp.id, tipo:'etapa', texto:`Proposta no imóvel "${nomeImovelLongo(im)}"` });
 
   if(entrando) await garantirChecklistImovel(im);
+  if(antes === 'vendido' && nova !== 'vendido') await comissaoDaVendaDesfeita(im, nova);
   await aoMudarNegocio({ imovel: im, comprador: comp, etapa: nova });
 
   // Comprador(es) dela acompanham: etapa = a do imóvel mais adiantado em andamento
@@ -114,8 +115,38 @@ async function mudarEtapaImovel(im, nova, { comprador, deComprador = false } = {
   return true;
 }
 
-async function registrarDesistencia(c, im){
-  await supa.from('anotacoes').insert({ cliente_id: c.id, tipo:'etapa', texto:`Desistiu do imóvel "${nomeImovelLongo(im)}"` });
+async function registrarDesistencia(c, im, compraCancelada = false){
+  await supa.from('anotacoes').insert({ cliente_id: c.id, tipo:'etapa',
+    texto: compraCancelada ? `Compra cancelada: imóvel "${nomeImovelLongo(im)}"` : `Desistiu do imóvel "${nomeImovelLongo(im)}"` });
+}
+
+// Imóvel saiu de Vendido: e a comissão que já estava "A receber"?
+//  - voltou para Proposta/Documentação → pergunta se volta para "Previsto"
+//  - voltou para Disponível/Suspenso   → pergunta se apaga
+//  - já "Recebida" → nunca mexe, só avisa
+async function comissaoDaVendaDesfeita(im, nova){
+  const ks = (DADOS.comissoes || []).filter(k => k.imovel_id === im.id && k.status !== 'previsto');
+  for(const k of ks){
+    const valor = fmtDinheiro(k.valor_comissao) || 'sem valor';
+    if(k.status === 'recebido'){ avisar(`A comissão desta venda (${valor}) já está como Recebida e foi mantida.`); continue; }
+    if(ETAPAS_IMO_ABERTAS.includes(nova)){
+      const ok = await confirmar(`"${im.titulo}" voltou para ${STATUS_IMOVEL[nova].nome}`,
+        `A comissão de ${valor} estava "A receber". Ela volta para "Previsto"?`, { sim:'Voltar para Previsto', nao:'Manter A receber' });
+      if(!ok) continue;
+      const { error } = await supa.from('comissoes').update({ status:'previsto' }).eq('id', k.id);
+      if(error){ erroSupa(error, 'acertar a comissão'); continue; }
+      k.status = 'previsto';
+      avisar('Comissão voltou para Previsto.');
+    } else {
+      const ok = await confirmar(`A venda de "${im.titulo}" foi cancelada?`,
+        `Existe uma comissão de ${valor} "A receber" desta venda. Apagar essa comissão?`, { sim:'Apagar', nao:'Manter', perigo:true });
+      if(!ok) continue;
+      const { error } = await supa.from('comissoes').delete().eq('id', k.id);
+      if(error){ erroSupa(error, 'apagar a comissão'); continue; }
+      DADOS.comissoes = DADOS.comissoes.filter(x => x.id !== k.id);
+      avisar('Comissão apagada.');
+    }
+  }
 }
 
 // ---------- etapa do comprador a partir dos imóveis dele ----------
@@ -137,11 +168,14 @@ async function acertarEtapaDoComprador(c, { perguntar = true } = {}){
   else {
     // Nenhum imóvel dela em andamento. Se ele já estava fora de negociação, nada muda.
     if(!['proposta','documentacao','fechado'].includes(c.etapa) || !perguntar) return c.etapa;
-    const v = await escolher(`${primeiroNome(c.nome)} não tem mais imóvel em negociação`,
-      'Para qual etapa ele vai? (Fechar a janela = continua onde está, ex.: se negocia um imóvel de fora.)',
-      [{ v:'visitando', t:'Visitando (continua procurando)' }, { v:'perdido', t:'Perdido (desistiu de comprar)' }],
+    const v = await escolher(`${primeiroNome(c.nome)} não tem mais imóvel seu em negociação`,
+      'Para qual etapa ele vai?',
+      [{ v:'visitando', t:'Visitando (continua procurando)' },
+       { v:'perdido',   t:'Perdido (desistiu de comprar)' },
+       { v:'manter',    t:`Continua em "${nomeEtapa(c.etapa)}" (${c.etapa === 'fechado' ? 'comprou' : 'está negociando'} um imóvel de fora)` }],
       { sim:'Confirmar', valor:'visitando' });
-    if(v === null) return c.etapa;
+    if(v === null){ avisar(`${primeiroNome(c.nome)} continua em "${nomeEtapa(c.etapa)}". Mude a etapa na ficha dele se precisar.`); return c.etapa; }
+    if(v === 'manter') return c.etapa;
     alvo = v;
   }
   if(alvo !== c.etapa) await mudarEtapa(c, alvo, null, { deImovel:true });
@@ -212,6 +246,12 @@ async function desistirDoImovel(c, im){
   const ok = await confirmar(`${primeiroNome(c.nome)} desistiu de "${im.titulo}"?`,
     `O imóvel volta para Disponível e a comissão prevista dele sai.${outros.length ? ' Ele continua negociando ' + outros.map(i => '"' + i.titulo + '"').join(' e ') + '.' : ''}`,
     { sim:'Confirmar' });
+  if(!ok) return false;
+  return mudarEtapaImovel(im, 'disponivel');
+}
+async function cancelarCompra(c, im){
+  const ok = await confirmar(`Cancelar a compra de "${im.titulo}"?`,
+    'O imóvel volta para Disponível. Em seguida o sistema pergunta o que fazer com a comissão desta venda.', { sim:'Cancelar a compra', nao:'Voltar', perigo:true });
   if(!ok) return false;
   return mudarEtapaImovel(im, 'disponivel');
 }
