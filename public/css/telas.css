@@ -108,7 +108,9 @@
 .tags-procura{display:flex;flex-wrap:wrap;gap:6px}
 .tags-procura span{padding:4px 10px;border-radius:999px;background:#F6F7F5;font-size:12px}
 .historico{border-left:2px solid var(--borda);padding-left:12px;display:flex;flex-direction:column;gap:12px;font-size:13px}
-.historico .quando{font-size:12px;color:var(--dim)}
+.historico .quando{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.anot-apagar{margin-left:auto;border:0;background:none;color:var(--dim);font-size:18px;line-height:1;width:28px;height:28px;border-radius:8px;cursor:pointer}
+.anot-apagar:hover{background:#fde8e8;color:#b42318}
 .historico .txt{white-space:pre-line}
 .nova-anot{display:flex;flex-direction:column;gap:8px}
 .nova-anot .linha{display:flex;gap:8px}

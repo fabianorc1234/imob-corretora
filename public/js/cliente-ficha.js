@@ -98,7 +98,7 @@ function desenharFicha(){
           </div>
         </div>
         <div class="historico">
-          ${anot.length ? anot.map(a => `<div><div class="quando">${new Date(a.criado_em).toLocaleDateString('pt-BR')} ${fmtHora(a.criado_em)} · ${TIPOS_ANOT[a.tipo] || a.tipo}</div><div class="txt">${esc(a.texto)}</div></div>`).join('') : '<div class="dim pequeno">Nenhuma anotação ainda.</div>'}
+          ${anot.length ? anot.map(a => `<div class="anot"><div class="quando">${new Date(a.criado_em).toLocaleDateString('pt-BR')} ${fmtHora(a.criado_em)} · ${TIPOS_ANOT[a.tipo] || a.tipo}${a.tipo !== 'etapa' ? `<button type="button" class="anot-apagar" data-acao="apagar-anot" data-id="${a.id}" aria-label="Apagar esta anotação" title="Apagar esta anotação">×</button>` : ''}</div><div class="txt">${esc(a.texto)}</div></div>`).join('') : '<div class="dim pequeno">Nenhuma anotação ainda.</div>'}
         </div>
       </section>
     </div>`;
@@ -158,6 +158,18 @@ telaFicha.addEventListener('click', async e => {
     case 'desistiu-imovel': {
       const im = imovelPorId(b.dataset.id);
       if(im && await desistirDoImovel(c, im)) telaCliente(c.id);
+      break;
+    }
+    case 'apagar-anot': {
+      const a = ficha.anot.find(x => x.id === b.dataset.id);
+      if(!a || a.tipo === 'etapa') return;
+      const ok = await confirmar('Apagar esta anotação?', `"${a.texto.length > 80 ? a.texto.slice(0, 80) + '…' : a.texto}"`, { sim:'Apagar', perigo:true });
+      if(!ok) return;
+      const { error } = await supa.from('anotacoes').delete().eq('id', a.id);
+      if(error) return erroSupa(error, 'apagar a anotação');
+      ficha.anot = ficha.anot.filter(x => x.id !== a.id);
+      avisar('Anotação apagada.');
+      desenharFicha();
       break;
     }
     case 'cancelar-compra': {
