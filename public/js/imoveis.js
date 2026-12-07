@@ -335,7 +335,7 @@ function htmlImoveisDaFicha(c){
     (!c.arquivado && temDisponivel && (abertos.length || comprados.length || ['proposta','documentacao','fechado'].includes(c.etapa))
       ? '<button type="button" class="btn btn-pequeno" data-acao="nova-proposta">+ Proposta em outro imóvel</button>' : '') +
     (comprados.length ? titulo('COMPROU') + comprados.map(i => miniImovel(i, null, c.arquivado ? '' : 'cancelar')).join('') : '') +
-    ((abertos.length || comprados.length) ? titulo('OUTROS DE INTERESSE') : '') +
+    titulo((abertos.length || comprados.length) ? 'OUTROS DE INTERESSE' : 'DE INTERESSE (quer conhecer / avaliando)') +
     (ligs.length ? ligs.map(({ x, i }) => miniImovel(i, x.id)).join('') : '<div class="dim pequeno">Nenhum imóvel ligado.</div>') +
     (opc.length && !c.arquivado ? `<div style="display:flex;gap:8px"><label style="flex:1"><span hidden>Imóvel</span><select id="ficha-imovel-add" class="select-etapa" style="width:100%;border-radius:10px">
       <option value="">Ligar a um imóvel…</option>${opc.map(i => `<option value="${i.id}">${esc(i.titulo)}${i.bairro ? ' · ' + esc(i.bairro) : ''}</option>`).join('')}</select></label>
@@ -349,6 +349,6 @@ function miniImovel(i, ligacaoId, extra){
       ${i.link_anuncio ? `<a class="pequeno" href="${esc(i.link_anuncio)}" target="_blank" rel="noopener">Ver anúncio ↗</a>` : ''}</div>
     ${extra === 'cancelar' ? `<button type="button" class="btn btn-pequeno btn-perigo-leve" data-acao="cancelar-compra" data-id="${i.id}">Cancelar compra</button>` : ''}
     ${extra === 'desistiu' ? `<button type="button" class="btn btn-pequeno btn-perigo-leve" data-acao="desistiu-imovel" data-id="${i.id}">Desistiu</button>` : ''}
-    ${ligacaoId ? `<button type="button" class="btn-fechar" style="width:36px;height:36px;font-size:20px" data-acao="desligar-imovel" data-id="${ligacaoId}" aria-label="Tirar ligação">×</button>` : ''}
+    ${ligacaoId ? `<button type="button" class="btn-fechar" style="width:36px;height:36px;font-size:20px" data-acao="desligar-imovel" data-id="${ligacaoId}" aria-label="Tirar da lista de interesse" title="Tirar da lista de interesse">×</button>` : ''}
   </div>`;
 }
